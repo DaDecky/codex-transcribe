@@ -406,3 +406,42 @@ func TestAccountConnectionTestAPI(t *testing.T) {
 		t.Fatal("expected bad account to have LastError set")
 	}
 }
+
+func TestAccountDefaultEmailLabel(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("CODEX_DICTATE_AUTH_MODE", "")
+
+	// 1. Direct email claim
+	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"none","typ":"JWT"}`))
+	payload1 := base64.RawURLEncoding.EncodeToString([]byte(`{"email":"direct@example.com"}`))
+	jwt1 := header + "." + payload1 + ".dummy"
+	if email := extractEmailFromJWT(jwt1); email != "direct@example.com" {
+		t.Fatalf("expected direct@example.com, got %q", email)
+	}
+
+	// 2. OpenAI profile claim
+	payload2 := base64.RawURLEncoding.EncodeToString([]byte(`{"https://api.openai.com/profile":{"email":"profile@example.com"}}`))
+	jwt2 := header + "." + payload2 + ".dummy"
+	if email := extractEmailFromJWT(jwt2); email != "profile@example.com" {
+		t.Fatalf("expected profile@example.com, got %q", email)
+	}
+
+	// 3. Normalization of generic label
+	store := accountStore{
+		Active: "one",
+		Accounts: []account{
+			{ID: "one", Label: "ChatGPT account 1", Session: session{AccessToken: jwt2}},
+			{ID: "two", Label: "Custom Work Account", Session: session{AccessToken: jwt1}},
+		},
+	}
+	changed := normalizeAccountLabels(&store)
+	if !changed {
+		t.Fatal("expected normalizeAccountLabels to report changed")
+	}
+	if store.Accounts[0].Label != "profile@example.com" {
+		t.Fatalf("expected account 0 label to be profile@example.com, got %q", store.Accounts[0].Label)
+	}
+	if store.Accounts[1].Label != "Custom Work Account" {
+		t.Fatalf("expected account 1 custom label to be preserved, got %q", store.Accounts[1].Label)
+	}
+}

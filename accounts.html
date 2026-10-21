@@ -397,7 +397,9 @@ async function refresh(){
   if(!data.accounts.length){const empty=document.createElement("div");empty.className="empty";const title=document.createElement("b");title.textContent="No accounts yet";const detail=document.createElement("p");detail.textContent="Add an account and finish sign-in in your browser.";empty.append(title,detail);list.append(empty)}
   for(const a of data.accounts){
    const row=document.createElement("div");row.className="row";
-   const avatar=document.createElement("div");avatar.className="avatar"+(a.active?"":" standby");avatar.textContent=a.active?"G":"W";
+   const avatar=document.createElement('div');avatar.className='avatar'+(a.active?'':' standby');
+   const firstChar = (a.label && a.label.trim().length > 0) ? a.label.trim()[0].toUpperCase() : (a.active ? 'G' : 'W');
+   avatar.textContent = firstChar;
    const details=document.createElement("div");details.className="details";
    const name=document.createElement("span");name.className="name";name.textContent=a.label;
    const meta=document.createElement("div");

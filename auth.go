@@ -37,6 +37,7 @@ type session struct {
 	AccessToken  string `json:"access_token"`
 	RefreshToken string `json:"refresh_token"`
 	AccountID    string `json:"account_id"`
+	Email        string `json:"email,omitempty"`
 	ExpiresAt    int64  `json:"expires_at"`
 }
 
@@ -82,6 +83,56 @@ type accountStore struct {
 	Accounts []account `json:"accounts"`
 }
 
+func extractEmailFromJWT(tok string) string {
+	parts := strings.Split(tok, ".")
+	if len(parts) != 3 {
+		return ""
+	}
+	b, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		padded := parts[1] + strings.Repeat("=", (4-len(parts[1])%4)%4)
+		b, err = base64.URLEncoding.DecodeString(padded)
+		if err != nil {
+			return ""
+		}
+	}
+	var claims struct {
+		Email   string `json:"email"`
+		Profile struct {
+			Email string `json:"email"`
+		} `json:"https://api.openai.com/profile"`
+	}
+	if err := json.Unmarshal(b, &claims); err == nil {
+		if claims.Email != "" {
+			return claims.Email
+		}
+		if claims.Profile.Email != "" {
+			return claims.Profile.Email
+		}
+	}
+	return ""
+}
+
+func normalizeAccountLabels(a *accountStore) bool {
+	changed := false
+	for i := range a.Accounts {
+		if a.Accounts[i].Label == "" || strings.HasPrefix(a.Accounts[i].Label, "ChatGPT account ") {
+			email := a.Accounts[i].Session.Email
+			if email == "" {
+				email = extractEmailFromJWT(a.Accounts[i].Session.AccessToken)
+				if email != "" {
+					a.Accounts[i].Session.Email = email
+				}
+			}
+			if email != "" {
+				a.Accounts[i].Label = email
+				changed = true
+			}
+		}
+	}
+	return changed
+}
+
 var readAccounts = func() (accountStore, error) {
 	b, err := keyring("lookup", nil)
 	if err != nil {
@@ -98,6 +149,9 @@ var readAccounts = func() (accountStore, error) {
 	}
 	if a.Accounts == nil {
 		a.Accounts = []account{}
+	}
+	if normalizeAccountLabels(&a) {
+		_ = saveAccounts(a)
 	}
 	return a, nil
 }
@@ -311,12 +365,22 @@ func addAccount(s session) error {
 	if err != nil {
 		return err
 	}
-	label := fmt.Sprintf("ChatGPT account %d", len(a.Accounts)+1)
+	email := s.Email
+	if email == "" {
+		email = extractEmailFromJWT(s.AccessToken)
+	}
+	label := email
+	if label == "" {
+		label = fmt.Sprintf("ChatGPT account %d", len(a.Accounts)+1)
+	}
 	for i := range a.Accounts {
 		if s.AccountID != "" && a.Accounts[i].Session.AccountID == s.AccountID {
 			a.Accounts[i].Session = s
 			a.Accounts[i].LastError = ""
 			a.Accounts[i].LastErrorAt = 0
+			if (a.Accounts[i].Label == "" || strings.HasPrefix(a.Accounts[i].Label, "ChatGPT account ")) && email != "" {
+				a.Accounts[i].Label = email
+			}
 			a.Active = a.Accounts[i].ID
 			return saveAccounts(a)
 		}
@@ -406,6 +470,7 @@ func exchangeTokens(ctx context.Context, form url.Values, previous session) (ses
 	var t struct {
 		AccessToken  string `json:"access_token"`
 		RefreshToken string `json:"refresh_token"`
+		IDToken      string `json:"id_token"`
 		ExpiresIn    int64  `json:"expires_in"`
 	}
 	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&t) != nil || t.AccessToken == "" {
@@ -425,7 +490,14 @@ func exchangeTokens(ctx context.Context, form url.Values, previous session) (ses
 			json.Unmarshal(b, &claims)
 		}
 	}
-	s := session{AccessToken: t.AccessToken, RefreshToken: t.RefreshToken, AccountID: claims.Auth.AccountID, ExpiresAt: claims.Exp}
+	email := extractEmailFromJWT(t.IDToken)
+	if email == "" {
+		email = extractEmailFromJWT(t.AccessToken)
+	}
+	if email == "" {
+		email = previous.Email
+	}
+	s := session{AccessToken: t.AccessToken, RefreshToken: t.RefreshToken, AccountID: claims.Auth.AccountID, Email: email, ExpiresAt: claims.Exp}
 	if t.ExpiresIn > 0 {
 		s.ExpiresAt = time.Now().Add(time.Duration(t.ExpiresIn) * time.Second).Unix()
 	}
