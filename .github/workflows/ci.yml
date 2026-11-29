@@ -57,6 +57,17 @@ jobs:
         run: go vet ./...
       - name: Build
         run: go build .
+      # Same detection the release smoke test uses on Windows.
+      - name: Detect OS architecture
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          os_arch=$(reg query 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' //v PROCESSOR_ARCHITECTURE | tr -d '\r' | awk '/PROCESSOR_ARCHITECTURE/ {print $NF}')
+          echo "OS architecture: $os_arch (shell reports $PROCESSOR_ARCHITECTURE)"
+          case "${{ matrix.runner }}" in
+            windows-11-arm) test "$os_arch" = ARM64 ;;
+            *) test "$os_arch" = AMD64 ;;
+          esac
 
   voxtype-installer:
     runs-on: ubuntu-latest

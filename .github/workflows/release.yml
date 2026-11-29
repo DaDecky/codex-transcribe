@@ -100,7 +100,11 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$TARGET_OS" = windows ]; then
-            test "Windows/$PROCESSOR_ARCHITECTURE" = "$EXPECTED_NATIVE"
+            # Git Bash runs emulated as x64 on Windows ARM64, so its
+            # PROCESSOR_ARCHITECTURE says AMD64; read the OS value instead.
+            os_arch=$(reg query 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' //v PROCESSOR_ARCHITECTURE | tr -d '\r' | awk '/PROCESSOR_ARCHITECTURE/ {print $NF}')
+            echo "OS architecture: $os_arch (shell reports $PROCESSOR_ARCHITECTURE)"
+            test "Windows/$os_arch" = "$EXPECTED_NATIVE"
             archive="codex-transcribe_${RELEASE_TAG}_${TARGET_OS}_${TARGET_ARCH}.zip"
             exe=codex-transcribe.exe
           else
