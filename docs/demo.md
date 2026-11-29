@@ -20,7 +20,7 @@ The input sample came from [OpenAI Whisper's public test fixture](https://github
 
 ## Try it yourself
 
-Follow the [release download and first request](../README.md#quick-start-no-go-toolchain-required), then the [verified Voxtype recipe](voxtype.md). Use an audio file or spoken sentence that you consent to uploading. For public sample testing, download the linked fixture and convert it to 16 kHz mono PCM16 WAV with ffmpeg before using `voxtype transcribe`.
+Follow the [release download and first request](../README.md#-quick-start), then the [verified Voxtype recipe](voxtype.md). Use an audio file or spoken sentence that you consent to uploading. For public sample testing, download the linked fixture and convert it to 16 kHz mono PCM16 WAV with ffmpeg before using `voxtype transcribe`.
 
 ## Boundaries
 

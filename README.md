@@ -1,12 +1,38 @@
 # Codex Transcribe 🎙️
 
-> **Fast, private speech-to-text proxy powered by ChatGPT.**  
-> Drop-in replacement for the OpenAI Whisper API — zero platform fees, multi-account routing, and instant desktop dictation.
+> **A free speech-to-text API powered by your ChatGPT account. Free ChatGPT accounts work too.**
+> Self-hosted, drop-in compatible with the OpenAI Whisper API. No API credits, no per-minute billing.
 
 [![Go Version](https://img.shields.io/badge/Go-1.27%2B-00ADD8?logo=go)](go.mod)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Docker Ready](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker)](compose.yaml)
 [![OpenAI Compatible](https://img.shields.io/badge/API-Whisper%20v1%20Compatible-412991?logo=openai)](#-api-usage--terminal-example)
+[![Cost](https://img.shields.io/badge/Cost-%240%20per%20minute-10b981)](#-why-codex-transcribe)
+
+---
+
+## 💸 Why Codex Transcribe?
+
+Transcription APIs bill by the minute. Codex Transcribe routes audio through the transcription feature already included with a ChatGPT account, so **you get a Whisper-compatible API without paying for API usage**.
+
+- **✅ Works with free ChatGPT accounts.** No Plus, Pro, or OpenAI API billing required. Sign in with any ChatGPT account.
+- **🔌 Drop-in replacement.** Point any OpenAI SDK or Whisper client at `http://<your-server>/v1` and keep your existing code.
+- **🔁 Multi-account failover.** Connect several accounts; if one fails, requests move to the next automatically.
+
+| | OpenAI Whisper API | **Codex Transcribe** |
+| --- | --- | --- |
+| Price | Billed per audio minute | **$0, uses your ChatGPT account** |
+| Account needed | OpenAI API account with billing | **Any ChatGPT account, including free** |
+| API shape | `POST /v1/audio/transcriptions` | **Same endpoint, same response** |
+| Hosting | OpenAI cloud | Self-hosted (laptop, homelab, or VPS) |
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="http://127.0.0.1:8378/v1", api_key="sk-dictate-YOUR_KEY")
+with open("recording.wav", "rb") as f:
+    print(client.audio.transcriptions.create(model="whisper-1", file=f).text)
+```
 
 ---
 
@@ -20,21 +46,25 @@ Speak anywhere on your desktop and have your speech transcribed directly into an
 
 ## ✨ Key Features
 
+- **💰 Free transcription API:** Uses your ChatGPT account session instead of paid API credits. Free accounts are supported.
 - **⚡ Drop-in OpenAI Whisper API:** Fully compatible with `POST /v1/audio/transcriptions`. Any client built for OpenAI Whisper works out of the box.
-- **💰 Zero API Token Fees:** Uses your existing ChatGPT account session via Codex authentication.
-- **🖥️ Modern Web Dashboard:** Manage multiple ChatGPT accounts, monitor token health & latency, and issue scoped consumer API keys.
-- **🎙️ Built-in Audio Playground:** Record, listen back, and test transcription with live latency metrics directly in your browser.
+- **🖥️ Web Dashboard:** Connect ChatGPT accounts, check health and latency, issue API keys, and copy ready-made cURL / Python / Node snippets.
+- **🎙️ Built-in Playground:** Record from your mic and transcribe right in the browser.
+- **🔁 Multi-account Failover:** Standby accounts take over automatically when the active one fails.
 - **🐧 System-wide Voice Typing:** Pre-configured [Voxtype integration](docs/voxtype.md) for global Linux push-to-talk speech-to-text.
-- **🔒 Privacy & Security:** Local loopback by default, OS Secret Service keyring storage, password-protected dashboard, and zero server-side audio retention.
-- **🐳 One-Command Deployment:** Run anywhere with lightweight Docker Compose or standalone Go binaries.
+- **🔒 Privacy & Security:** Local loopback by default, OS Secret Service keyring storage, password-protected dashboard, and no server-side audio retention.
+- **🐳 One-Command Deployment:** Run anywhere with Docker Compose or a standalone Go binary.
 
 ---
 
 ## 🖥️ Web Management Dashboard
 
-Access the built-in dashboard at `http://127.0.0.1:8378/accounts` to manage ChatGPT accounts, generate consumer API keys, and run live mic tests:
+Open `http://127.0.0.1:8378/accounts` to connect ChatGPT accounts (free or paid), create API keys, grab copy-paste code snippets, and test with your microphone:
 
-![Codex Dictate Web Dashboard](docs/assets/dashboard-ui.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-ui-dark.png">
+  <img alt="Codex Transcribe web dashboard" src="docs/assets/dashboard-ui.png">
+</picture>
 
 ---
 
@@ -47,7 +77,7 @@ git clone https://github.com/DaDecky/codex-transcribe.git
 cd codex-transcribe
 docker compose up -d --build
 ```
-Open **`http://127.0.0.1:8378/accounts`**, set your dashboard password, sign in to ChatGPT, and create a consumer API key.
+Open **`http://127.0.0.1:8378/accounts`**, set your dashboard password, connect your ChatGPT account (a free one is fine), and create an API key. That's it: you now have a free Whisper-compatible endpoint.
 
 ### Option 2: Pre-built Binary
 
@@ -143,7 +173,7 @@ For Oh My Pi users, native recording is managed automatically via [omp-dictation
 
 ## ⚠️ Disclaimer
 
-This is an unofficial integration calling ChatGPT's internal `/backend-api/transcribe` endpoint via Codex authentication. It is not affiliated with or endorsed by OpenAI. Use your own account in compliance with OpenAI terms.
+This is an unofficial integration calling ChatGPT's internal `/backend-api/transcribe` endpoint via Codex authentication. It is not affiliated with or endorsed by OpenAI. Use your own account in compliance with OpenAI terms. "Free" means no API billing from this project; usage limits and availability depend on what ChatGPT allows for your account and may change at any time.
 
 ---
 

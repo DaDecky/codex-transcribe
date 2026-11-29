@@ -3,381 +3,332 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Codex Dictate · Dashboard</title>
+<title>Codex Transcribe</title>
 <style>
 :root {
-  color-scheme: dark;
-  font: 14.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  color: #e9e9ed;
-  background: radial-gradient(circle at 50% 0%, #1e2430 0%, #0d0e11 80%);
-  min-height: 100vh;
+  color-scheme: light dark;
+  --bg: #f6f6f7;
+  --surface: #ffffff;
+  --sunken: #f1f1f3;
+  --line: #e3e3e6;
+  --line-2: #d4d4d8;
+  --text: #18181b;
+  --text-2: #52525b;
+  --text-3: #85858f;
+  --ink: #18181b;
+  --ink-text: #ffffff;
+  --ink-hover: #3f3f46;
+  --ok: #15803d;
+  --bad: #b91c1c;
+  --warn: #a16207;
+  --hover: #f4f4f5;
+  --code-bg: #18181b;
+  --code-text: #e4e4e7;
+  --code-dim: #8a8a93;
+  --code-str: #a3e635;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e0e10;
+    --surface: #151517;
+    --sunken: #1b1b1e;
+    --line: #26262a;
+    --line-2: #34343a;
+    --text: #ececee;
+    --text-2: #a5a5ae;
+    --text-3: #6f6f78;
+    --ink: #ececee;
+    --ink-text: #111113;
+    --ink-hover: #ffffff;
+    --ok: #4ade80;
+    --bad: #f87171;
+    --warn: #facc15;
+    --hover: #1c1c1f;
+    --code-bg: #0a0a0b;
+  }
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body {
-  padding: 40px 20px;
-  background: transparent;
-  min-height: 100vh;
-}
-main {
-  max-width: 820px;
-  margin: auto;
-}
-header {
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  align-items: center;
-  margin-bottom: 24px;
-}
-.brand {
-  font-size: 11px;
-  color: #6ee7b7;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  font-weight: 700;
-  margin-bottom: 4px;
-}
-h1 {
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -0.5px;
-  margin: 2px 0;
-  color: #ffffff;
-}
-.subtitle {
-  color: #9c9fa8;
-  font-size: 14px;
-}
+html { background: var(--bg); }
+body { font: 14px/1.5 var(--sans); color: var(--text); background: var(--bg); padding: 0 24px 56px; -webkit-font-smoothing: antialiased; }
+main { max-width: 1000px; margin: 0 auto; }
+[hidden] { display: none !important; }
+a { color: inherit; }
+.mono { font-family: var(--mono); }
+.label { font: 600 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+
+/* Buttons */
 button, .button {
-  font: inherit;
-  font-size: 13px;
-  border: 1px solid #36383f;
-  background: #23252a;
-  color: #ededf1;
-  border-radius: 8px;
-  padding: 8px 14px;
-  cursor: pointer;
-  white-space: nowrap;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 500;
-  transition: all 0.15s ease;
+  font: 500 13px/1 var(--sans); color: var(--text); background: var(--surface);
+  border: 1px solid var(--line-2); border-radius: 6px; padding: 8px 12px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none;
 }
-button:hover, .button:hover {
-  background: #30333a;
-  border-color: #4b4e58;
-}
-button:disabled {
-  opacity: .5;
-  cursor: not-allowed;
-}
-.primary {
-  background: #10b981;
-  color: #062b1a;
-  border-color: #10b981;
-  font-weight: 600;
-}
-.primary:hover:not(:disabled) {
-  background: #34d399;
-  border-color: #34d399;
-}
-.subtle {
-  color: #a6a9b1;
-  background: transparent;
-  border: 1px solid #32353c;
-}
-.subtle:hover:not(:disabled) {
-  background: #23252a;
-  color: #ededf1;
-}
-.panel {
-  border: 1px solid #282a30;
-  background: #16171b;
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
-  margin-bottom: 22px;
-}
-.row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 20px;
-  border-bottom: 1px solid #23252a;
-  transition: background 0.15s ease;
-}
-.row:hover {
-  background: #191b20;
-}
-.row:last-child {
-  border-bottom: 0;
-}
-.avatar {
-  border-radius: 50%;
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  color: #6ee7b7;
-  background: #193326;
-  border: 1px solid #234d38;
-  flex-shrink: 0;
-  font-weight: 600;
-  font-size: 15px;
-}
-.avatar.standby {
-  color: #93c5fd;
-  background: #1b2535;
-  border: 1px solid #273750;
-}
-.details {
-  flex: 1;
-  min-width: 0;
-}
-.name {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-  color: #f3f4f6;
-  font-size: 14.5px;
-}
-.meta {
-  font-size: 12.5px;
-  color: #989ca6;
-  margin-top: 2px;
-  word-break: break-word;
-}
-.active {
-  color: #34d399;
-  font-weight: 500;
-}
-.meta.error {
-  color: #f87171;
-}
-.actions, .controls {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-h2 {
-  font-size: 15.5px;
-  font-weight: 600;
-  margin: 0 0 4px;
-  color: #f3f4f6;
-}
-.empty {
-  padding: 38px 24px;
-  text-align: center;
-  color: #9ca3af;
-}
-.empty b {
-  display: block;
-  font-weight: 600;
-  color: #e5e7eb;
-  margin-bottom: 6px;
-}
-.note {
-  font-size: 12px;
-  line-height: 1.7;
-  margin-top: 18px;
-  color: #858994;
-}
-.status {
-  font-size: 13px;
-  min-height: 24px;
-  margin: 0 0 12px;
-  color: #6ee7b7;
-  font-family: ui-monospace, monospace;
-}
-.error {
-  color: #f87171 !important;
-}
-footer {
-  font-size: 12px;
-  color: #6b7280;
-  margin-top: 28px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.login, .test {
-  padding: 22px;
-}
-.login {
-  margin-bottom: 22px;
-}
-.login p, .test p {
-  font-size: 13.5px;
-  color: #9c9fa8;
-  margin-bottom: 14px;
-}
-input {
-  background: #101114;
-  border: 1px solid #282a30;
-  color: #eee;
-  font: 13.5px/1.5 system-ui, sans-serif;
-  border-radius: 8px;
-  padding: 9px 12px;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-input:focus {
-  border-color: #10b981;
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
-}
-.login input {
-  width: 100%;
-  margin: 8px 0 12px;
-}
-.login label {
-  font-size: 12.5px;
-  color: #a4a6ad;
-  display: block;
-  margin-top: 14px;
-}
-[hidden] {
-  display: none !important;
-}
-.recording {
-  background: #451a1a !important;
-  color: #fca5a5 !important;
-  border-color: #ef4444 !important;
-  animation: pulse 1.5s infinite;
-}
-@keyframes pulse {
-  0% { opacity: 1; }
-  50% { opacity: 0.7; }
-  100% { opacity: 1; }
-}
-.test-label {
-  font-size: 12.5px;
-  color: #34d399;
-  margin-bottom: 12px;
-  font-weight: 500;
-}
-.test-status {
-  font-size: 12px;
-  color: #6ee7b7;
-  margin-top: 12px;
-  min-height: 18px;
-  font-family: ui-monospace, monospace;
-}
-.result {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  background: #101114;
-  border: 1px solid #26282e;
-  border-radius: 8px;
-  padding: 14px 16px;
-  margin: 12px 0 0;
-  min-height: 64px;
-  font: 14px/1.6 "SF Pro Text", system-ui, sans-serif;
-  color: #e5e7eb;
-}
-audio {
-  width: 100%;
-  height: 38px;
-  margin-top: 14px;
-  border-radius: 8px;
-}
-.endpoint {
-  font: 11px ui-monospace, monospace;
-  color: #6b7280;
-  margin-top: 10px;
-}
-.key-row {
-  background: #101114;
-  border: 1px solid #24262c;
-  border-radius: 8px;
-  margin-bottom: 8px;
-  padding: 12px 16px;
+button:hover:not(:disabled), .button:hover { background: var(--hover); }
+button:disabled { opacity: .4; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.ink { background: var(--ink); border-color: var(--ink); color: var(--ink-text); }
+.ink:hover:not(:disabled), .ink.button:hover { background: var(--ink-hover); border-color: var(--ink-hover); }
+.text-btn { background: none; border-color: transparent; color: var(--text-2); padding: 6px 8px; }
+.text-btn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.text-btn.danger:hover:not(:disabled) { color: var(--bad); }
+
+/* Header */
+.top { display: flex; justify-content: space-between; align-items: center; height: 60px; border-bottom: 1px solid var(--line); margin: 0 -24px; padding: 0 24px; }
+.top-inner { max-width: 1000px; margin: 0 auto; width: 100%; display: flex; justify-content: space-between; align-items: center; }
+.wordmark { font-weight: 650; font-size: 15px; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 10px; }
+.wordmark span { font: 12px var(--mono); color: var(--text-3); font-weight: 400; }
+.top-right { display: flex; align-items: center; gap: 16px; font-size: 13px; color: var(--text-2); }
+.health { display: flex; align-items: center; gap: 7px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); display: inline-block; flex-shrink: 0; }
+.dot.ok { background: var(--ok); }
+.dot.bad { background: var(--bad); }
+.dot.warn { background: var(--warn); }
+
+/* Intro */
+.intro { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; padding: 36px 0 22px; flex-wrap: wrap; }
+.intro h1 { font-size: 22px; font-weight: 650; letter-spacing: -.015em; }
+.intro p { color: var(--text-2); margin-top: 6px; max-width: 560px; }
+.intro-actions { display: flex; gap: 8px; }
+
+/* Endpoint */
+.endpoint { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 14px; }
+.endpoint .verb { font: 600 12px var(--mono); color: var(--text-3); }
+.endpoint code { font: 13px var(--mono); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Stats strip */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 14px; }
+.stat { padding: 14px 16px; }
+.stat + .stat { border-left: 1px solid var(--line); }
+.stat-value { font-size: 20px; font-weight: 600; margin-top: 8px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.stat-value small { font-size: 13px; color: var(--text-3); font-weight: 400; }
+
+/* Status message */
+.status { font-size: 13px; padding: 9px 14px; border: 1px solid var(--line); border-left-width: 3px; border-left-color: var(--ok); background: var(--surface); border-radius: 6px; margin-bottom: 14px; }
+.status:empty { display: none; }
+.status.error { border-left-color: var(--bad); color: var(--bad); }
+
+/* Sections */
+section { margin-top: 32px; }
+.section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 10px; }
+.section-head h2 { font-size: 15px; font-weight: 600; }
+.section-head h2 .n { color: var(--text-3); font-weight: 400; margin-left: 4px; }
+.section-head p { font-size: 13px; color: var(--text-3); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.grid-2 > section { margin-top: 32px; min-width: 0; }
+
+/* Tables */
+.thead, .tr { display: grid; align-items: center; gap: 12px; padding: 0 14px; }
+.thead { height: 34px; border-bottom: 1px solid var(--line); }
+.tr { min-height: 56px; padding-top: 10px; padding-bottom: 10px; }
+.tr + .tr { border-top: 1px solid var(--line); }
+.accounts .thead, .accounts .tr { grid-template-columns: minmax(0, 1fr) 130px 80px 100px 250px; }
+.keys .thead, .keys .tr { grid-template-columns: minmax(0, 1fr) 90px 70px; }
+.cell-main { min-width: 0; }
+.acct-name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+.acct-name b { font-weight: 550; overflow: hidden; text-overflow: ellipsis; }
+.tag { font: 600 10px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 4px 6px; border-radius: 4px; border: 1px solid var(--line-2); color: var(--text-2); flex-shrink: 0; }
+.acct-err { font-size: 12px; color: var(--bad); margin-top: 3px; overflow-wrap: anywhere; }
+.state { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.num { font: 13px var(--mono); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-3); font-size: 13px; }
+.row-actions { display: flex; justify-content: flex-end; gap: 2px; }
+.empty { padding: 36px 20px; text-align: center; }
+.empty strong { display: block; font-weight: 600; margin-bottom: 4px; }
+.empty p { color: var(--text-2); font-size: 13px; margin-bottom: 16px; }
+
+/* Login */
+.login { padding: 16px; margin-bottom: 14px; }
+.login h3 { font-size: 14px; font-weight: 600; }
+.login p { color: var(--text-2); font-size: 13px; margin: 4px 0 12px; }
+.login .sub { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+input { font: 13px var(--sans); color: var(--text); background: var(--surface); border: 1px solid var(--line-2); border-radius: 6px; padding: 8px 10px; width: 100%; min-width: 0; }
+input:focus { outline: none; border-color: var(--text-2); }
+input[readonly] { font-family: var(--mono); font-size: 12px; background: var(--sunken); color: var(--text-2); }
+.field-row { display: flex; gap: 8px; }
+.controls { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+/* Keys */
+.key-form { display: flex; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.new-key { padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--sunken); }
+.new-key p { font-size: 12.5px; font-weight: 550; margin-bottom: 8px; }
+.hint { font-size: 12px; color: var(--text-3); padding: 8px 14px; border-top: 1px solid var(--line); }
+.hint:empty { display: none; }
+.hint.error { color: var(--bad); }
+
+/* Code */
+.tabs { display: flex; gap: 16px; }
+.tab { background: none; border: 0; border-radius: 0; padding: 4px 0 9px; font-size: 12.5px; color: var(--code-dim); border-bottom: 1.5px solid transparent; }
+.tab:hover:not(:disabled) { background: none; color: var(--code-text); }
+.tab[aria-selected="true"] { color: var(--code-text); border-bottom-color: var(--code-text); }
+.code { position: relative; background: var(--code-bg); border-radius: 8px; border: 1px solid var(--line); }
+.code pre { font: 12.5px/1.7 var(--mono); color: var(--code-text); padding: 14px 16px; overflow-x: auto; white-space: pre; }
+.code-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 0 16px; border-bottom: 1px solid #27272a; }
+.code .s { color: var(--code-str); }
+.code .c { color: var(--code-dim); }
+.code .copy { margin-bottom: 6px; background: transparent; color: var(--code-dim); border-color: #3f3f46; padding: 5px 8px; font-size: 12px; }
+.code .copy:hover:not(:disabled) { background: #27272a; color: var(--code-text); }
+
+/* Playground */
+.play { padding: 14px; }
+.play-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rec-dot { width: 9px; height: 9px; border-radius: 50%; background: #dc2626; display: inline-block; }
+#record.recording { border-color: #dc2626; color: #dc2626; }
+#record.recording .rec-dot { border-radius: 2px; }
+.meter { flex: 1; min-width: 120px; height: 6px; background: var(--sunken); border-radius: 3px; overflow: hidden; border: 1px solid var(--line); }
+.meter i { display: block; height: 100%; width: 0; background: var(--text-2); transition: width .08s linear; }
+.test-status { font: 12px var(--mono); color: var(--text-3); margin-top: 10px; overflow-wrap: anywhere; }
+.test-status.ok { color: var(--ok); }
+.test-status.error { color: var(--bad); }
+audio { width: 100%; height: 36px; margin-top: 12px; }
+.result { margin-top: 12px; padding: 12px 14px; background: var(--sunken); border-radius: 6px; min-height: 64px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.6; }
+.result.placeholder { color: var(--text-3); font-size: 13px; }
+
+footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-3); }
+footer a { color: var(--text-2); text-decoration: none; }
+footer a:hover { text-decoration: underline; }
+
+@media (max-width: 860px) {
+  .grid-2 { grid-template-columns: 1fr; gap: 0; }
+  .accounts .thead { display: none; }
+  .accounts .tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; row-gap: 4px; }
+  .accounts .tr .cell-main { flex-basis: 100%; }
+  .accounts .tr .row-actions { flex-basis: 100%; justify-content: flex-start; margin: 4px 0 0 -8px; }
 }
 @media (max-width: 600px) {
-  body { padding: 24px 12px; }
-  header { flex-direction: column; align-items: flex-start; gap: 14px; }
-  .row { flex-wrap: wrap; gap: 10px; }
-  .actions { width: 100%; }
+  body { padding: 0 16px 40px; }
+  .top { margin: 0 -16px; padding: 0 16px; }
+  .health { display: none; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .stat:nth-child(3) { border-left: 0; }
+  .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .intro-actions { width: 100%; }
+  .intro-actions button { flex: 1; justify-content: center; }
+  .section-head { flex-direction: column; gap: 2px; }
 }
 </style>
 </head>
 <body>
-<main>
-<header>
-  <div>
-    <div class="brand">Codex Dictate Proxy</div>
-    <h1>ChatGPT Accounts</h1>
-    <p class="subtitle">Multi-account routing, latency health-checks, and session management.</p>
-  </div>
-  <div class="actions">
-    <button id="test-all" class="subtle">⚡ Test all</button>
-    <button class="primary" id="add">+ Add account</button>
+<header class="top">
+  <div class="top-inner">
+    <div class="wordmark">Codex Transcribe <span>/accounts</span></div>
+    <div class="top-right">
+      <span class="health"><span class="dot" id="health-dot"></span><span id="health-text">Checking…</span></span>
+      <button id="lock" class="text-btn" type="button">Lock</button>
+    </div>
   </div>
 </header>
+<main>
+<div class="intro">
+  <div>
+    <h1>Transcription API</h1>
+    <p>An OpenAI Whisper-compatible endpoint that runs on your ChatGPT account. Free ChatGPT accounts work, and there's no per-minute billing.</p>
+  </div>
+  <div class="intro-actions">
+    <button id="test-all" type="button">Test all</button>
+    <button class="ink" id="add" type="button">Connect account</button>
+  </div>
+</div>
+
+<div class="endpoint">
+  <span class="verb">POST</span>
+  <code id="endpoint-url">/v1/audio/transcriptions</code>
+  <button class="text-btn" id="copy-endpoint" type="button">Copy</button>
+</div>
+
+<div class="stats" aria-label="Overview">
+  <div class="stat"><div class="label">Accounts</div><div class="stat-value" id="stat-accounts">–</div></div>
+  <div class="stat"><div class="label">Healthy</div><div class="stat-value" id="stat-healthy">–</div></div>
+  <div class="stat"><div class="label">Avg latency</div><div class="stat-value" id="stat-latency">–</div></div>
+  <div class="stat"><div class="label">API keys</div><div class="stat-value" id="stat-keys">–</div></div>
+</div>
 
 <div class="status" id="status" role="status" aria-live="polite"></div>
 
-<section class="panel login" id="login" hidden aria-label="ChatGPT login">
-  <h2>Continue sign-in</h2>
-  <p>Open this link in any browser on this computer. Your account will appear here after sign-in.</p>
+<div class="box login" id="login" hidden aria-label="ChatGPT login">
+  <h3>Finish signing in</h3>
+  <p>Open this link in a browser on this computer and sign in to ChatGPT. The OpenAI page may call the app "Codex".</p>
   <input id="login-link" aria-label="Sign-in link" readonly autocomplete="off">
   <div class="controls">
-    <a class="button primary" id="open-login" target="_blank" rel="noreferrer noopener">Open sign-in</a>
-    <button id="copy-link">Copy link</button>
-    <button id="cancel-login" class="subtle">Cancel</button>
+    <a class="button ink" id="open-login" target="_blank" rel="noreferrer noopener">Open sign-in page</a>
+    <button id="copy-link" type="button">Copy link</button>
+    <button id="cancel-login" class="text-btn" type="button">Cancel</button>
   </div>
-  <label for="callback">Redirect did not finish? Paste the full callback URL from your browser's address bar.</label>
-  <input id="callback" type="text" placeholder="http://127.0.0.1:1455/auth/callback?..." autocomplete="off" spellcheck="false">
-  <button id="submit-callback" class="primary">Complete sign-in</button>
-</section>
-
-<section class="panel" id="list" aria-label="Saved accounts">
-  <div class="empty">Loading accounts…</div>
-</section>
-
-<section class="panel test" aria-label="API keys">
-  <h2>Consumer API Keys</h2>
-  <p>Issue scoped Bearer keys for local or remote Whisper API consumers. Keys authorize transcription with the active ChatGPT account.</p>
-  <form id="create-key" class="controls" style="margin-bottom:14px;">
-    <input id="key-name" aria-label="Consumer name" placeholder="Consumer name, e.g. Voxtype Desktop" maxlength="80" required style="flex:1;min-width:140px;">
-    <button id="create-key-button" class="subtle">Create key</button>
-  </form>
-  <div id="new-key" hidden style="background:#101114;border:1px solid #282a30;border-radius:8px;padding:14px;margin-bottom:14px;">
-    <p style="margin:0 0 8px;color:#fcd34d;font-size:12.5px;">⚠️ Copy this key now. It will not be shown again.</p>
-    <input id="key-value" aria-label="New API key" readonly autocomplete="off" spellcheck="false" style="width:100%;font-family:ui-monospace,monospace;">
-    <div class="controls" style="margin-top:10px;">
-      <button id="copy-key" class="primary" type="button">Copy key</button>
-      <button id="dismiss-key" class="subtle" type="button">Done</button>
+  <div class="sub">
+    <p style="margin-top:0">If the redirect doesn't finish, paste the callback URL from your address bar.</p>
+    <div class="field-row">
+      <input id="callback" type="text" placeholder="http://127.0.0.1:1455/auth/callback?…" autocomplete="off" spellcheck="false" aria-label="Callback URL">
+      <button id="submit-callback" type="button">Complete</button>
     </div>
   </div>
-  <div id="key-status" class="test-status" role="status"></div>
-  <div id="keys"></div>
-  <div class="endpoint">Bearer sk-dictate-*** &rarr; POST /v1/audio/transcriptions</div>
-</section>
+</div>
 
-<section class="panel test" aria-label="Test dictation">
-  <h2>Live Dictation Test</h2>
-  <p>Record a short clip from your microphone to verify end-to-end transcription.</p>
-  <div class="test-label" id="test-account">Sign in to test an account.</div>
-  <div class="controls">
-    <button id="record" disabled>● Record</button>
-    <button class="primary" id="test" disabled>Test transcription</button>
+<section aria-label="Saved accounts">
+  <div class="section-head">
+    <h2>ChatGPT accounts<span class="n" id="account-count"></span></h2>
+    <p>Requests use the active account. If it fails, the next account takes over.</p>
   </div>
-  <audio id="playback" controls preload="metadata" hidden></audio>
-  <div class="test-status" id="test-status" role="status" aria-live="polite">Microphone access starts only when you press Record. Maximum 60 seconds.</div>
-  <pre class="result" id="result" aria-live="polite">Your transcript will appear here.</pre>
-  <div class="endpoint">Endpoint: http://127.0.0.1:8378/v1/audio/transcriptions (OpenAI Whisper compatible)</div>
+  <div class="box accounts">
+    <div class="thead"><span class="label">Account</span><span class="label">Status</span><span class="label">Latency</span><span class="label">Tested</span><span></span></div>
+    <div id="list"><div class="empty muted">Loading…</div></div>
+  </div>
 </section>
 
-<p class="note">Tokens stay in the server's configured credential store and refresh automatically when used.<br>Experimental sign-in. The OpenAI page may identify the app as Codex.</p>
+<div class="grid-2">
+  <section aria-label="API keys">
+    <div class="section-head"><h2>API keys<span class="n" id="key-count"></span></h2><p>One per app or device.</p></div>
+    <div class="box keys">
+      <form id="create-key" class="key-form">
+        <input id="key-name" aria-label="Key name" placeholder="Name, e.g. laptop" maxlength="80" required>
+        <button id="create-key-button" class="ink">Create</button>
+      </form>
+      <div id="new-key" class="new-key" hidden>
+        <p>Copy this key now. It won't be shown again.</p>
+        <div class="field-row">
+          <input id="key-value" aria-label="New API key" readonly autocomplete="off" spellcheck="false">
+          <button id="copy-key" class="ink" type="button">Copy</button>
+          <button id="dismiss-key" type="button">Done</button>
+        </div>
+      </div>
+      <div id="keys"></div>
+      <div id="key-status" class="hint" role="status"></div>
+    </div>
+  </section>
+
+  <section aria-label="Quickstart">
+    <div class="section-head"><h2>Quickstart</h2><p>Works with the official OpenAI SDKs.</p></div>
+    <div class="code">
+      <div class="code-bar">
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" data-lang="curl" aria-selected="true" type="button">curl</button>
+          <button class="tab" role="tab" data-lang="python" aria-selected="false" type="button">Python</button>
+          <button class="tab" role="tab" data-lang="node" aria-selected="false" type="button">Node</button>
+        </div>
+        <button class="copy" id="copy-snippet" type="button">Copy</button>
+      </div>
+      <pre id="snippet"></pre>
+    </div>
+  </section>
+</div>
+
+<section aria-label="Test dictation">
+  <div class="section-head"><h2>Try it</h2><p id="test-account">Connect an account first.</p></div>
+  <div class="box play">
+    <div class="play-row">
+      <button id="record" disabled type="button"><span class="rec-dot"></span><span id="record-label">Record</span></button>
+      <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+      <button class="ink" id="test" disabled type="button">Transcribe</button>
+    </div>
+    <div class="test-status" id="test-status" role="status" aria-live="polite">The microphone turns on only while recording. Up to 60 seconds.</div>
+    <audio id="playback" controls preload="metadata" hidden></audio>
+    <div class="result placeholder" id="result" aria-live="polite">The transcript shows up here.</div>
+  </div>
+</section>
 
 <footer>
-  <span>Local loopback dashboard &bull; Session encrypted with PBKDF2</span>
-  <button id="lock" class="subtle" style="font-size:11px;padding:4px 9px;">Lock dashboard</button>
+  <span>Credentials stay in this server's credential store. Audio isn't stored.</span>
+  <span><a href="https://github.com/DaDecky/codex-transcribe" target="_blank" rel="noreferrer noopener">GitHub</a> · Unofficial, not affiliated with OpenAI</span>
 </footer>
 </main>
 <script>
@@ -386,83 +337,122 @@ const list=el("list"),status=el("status"),add=el("add"),testAllBtn=el("test-all"
 let busy=false,lastMessage="",loginURL="",loginID="",activeAccount=null;
 function message(text,error=false){status.textContent=text;status.classList.toggle("error",error)}
 async function request(data){const response=await fetch("/accounts/api",data?{method:"POST",headers:{"Content-Type":"application/json","X-Dictate-Request":"1"},body:JSON.stringify(data)}:{});if(response.status===401){location.replace("/accounts");throw Error("Dashboard locked")}const body=await response.json();if(!response.ok)throw Error(body.error||"Request failed");return body}
-function button(text,action,cls="subtle"){const b=document.createElement("button");b.textContent=text;b.className=cls;b.onclick=action;return b}
+function button(text,action,cls="text-btn"){const b=document.createElement("button");b.type="button";b.textContent=text;b.className=cls;b.onclick=action;return b}
+function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
+function ago(unix){if(!unix)return"never";const s=Math.max(0,Math.floor(Date.now()/1000-unix));if(s<60)return"just now";if(s<3600)return Math.floor(s/60)+"m ago";if(s<86400)return Math.floor(s/3600)+"h ago";return Math.floor(s/86400)+"d ago"}
 async function mutate(data){busy=true;try{await request(data);message("Saved.");await refresh()}catch(e){message(e.message,true)}finally{busy=false}}
+function accountState(a){
+ if(a.last_error)return["Failing","bad"];
+ if(a.status==="Ready")return["Healthy","ok"];
+ return[a.status,"warn"];
+}
+
+function updateOverview(accounts){
+ const healthy=accounts.filter(a=>accountState(a)[1]==="ok");
+ el("stat-accounts").textContent=accounts.length;
+ el("stat-healthy").innerHTML=accounts.length?healthy.length+"<small> / "+accounts.length+"</small>":"–";
+ const lat=accounts.filter(a=>a.latency_ms>0).map(a=>a.latency_ms);
+ el("stat-latency").innerHTML=lat.length?Math.round(lat.reduce((x,y)=>x+y,0)/lat.length)+"<small> ms</small>":"–";
+ el("account-count").textContent=accounts.length?accounts.length:"";
+ const active=accounts.find(a=>a.active),dot=el("health-dot"),text=el("health-text");
+ if(!active){dot.className="dot";text.textContent="No account connected"}
+ else if(active.last_error){dot.className="dot bad";text.textContent="Active account is failing"}
+ else{dot.className="dot ok";text.textContent="Ready"}
+}
+
 async function refresh(){
  try{
   const data=await request();add.disabled=data.pending;testAllBtn.disabled=data.pending||!data.accounts.length;loginPanel.hidden=!data.pending;loginURL=data.login_url||"";loginID=data.login_id||"";linkInput.value=loginURL;el("open-login").href=loginURL||"#";if(!data.pending)callbackInput.value="";
   if(data.message!==lastMessage){lastMessage=data.message;message(data.message||"")}
   if(data.legacy)message("The server is using the legacy Codex account file.",true);
-  activeAccount=data.accounts.find(a=>a.active)||null;updateTestButtons();list.replaceChildren();
-  if(!data.accounts.length){const empty=document.createElement("div");empty.className="empty";const title=document.createElement("b");title.textContent="No accounts yet";const detail=document.createElement("p");detail.textContent="Add an account and finish sign-in in your browser.";empty.append(title,detail);list.append(empty)}
-  for(const a of data.accounts){
-   const row=document.createElement("div");row.className="row";
-   const avatar=document.createElement('div');avatar.className='avatar'+(a.active?'':' standby');
-   const firstChar = (a.label && a.label.trim().length > 0) ? a.label.trim()[0].toUpperCase() : (a.active ? 'G' : 'W');
-   avatar.textContent = firstChar;
-   const details=document.createElement("div");details.className="details";
-   const name=document.createElement("span");name.className="name";name.textContent=a.label;
-   const meta=document.createElement("div");
-   let metaText=(a.active?"● Active · ":"Standby · ");
-   if(a.last_error){
-    meta.className="meta error";
-    meta.textContent=metaText+"Failed: "+a.last_error;
-   }else{
-    meta.className="meta"+(a.active?" active":"");
-    let text=metaText+a.status;
-    if(a.latency_ms>0)text+=" · "+a.latency_ms+"ms latency";
-    meta.textContent=text;
-   }
-   details.append(name,meta);const actions=document.createElement("div");actions.className="actions";
-   if(!a.active)actions.append(button("Use account",()=>mutate({action:"activate",id:a.id})));
-   actions.append(button("Test",async()=>{
-    message("Testing "+a.label+"…");
+  activeAccount=data.accounts.find(a=>a.active)||null;updateTestButtons();updateOverview(data.accounts);list.replaceChildren();
+  if(!data.accounts.length){
+   const empty=node("div","empty");
+   empty.append(node("strong",null,"No accounts yet"),node("p",null,"Sign in with any ChatGPT account. Free accounts work."));
+   const cta=button("Connect account",()=>add.click(),"ink");cta.disabled=data.pending;empty.append(cta);list.append(empty);
+  }
+  const sorted=[...data.accounts].sort((a,b)=>(b.active?1:0)-(a.active?1:0));
+  for(const a of sorted){
+   const row=node("div","tr");
+   const main=node("div","cell-main"),name=node("div","acct-name");
+   const label=node("b",null,a.label);label.title=a.label;name.append(label);
+   if(a.active)name.append(node("span","tag","Active"));
+   main.append(name);
+   if(a.last_error)main.append(node("div","acct-err",a.last_error));
+   const [stateText,stateCls]=accountState(a);
+   const state=node("div","state");state.append(node("span","dot "+stateCls),document.createTextNode(stateText));
+   const latency=node("div","num",a.latency_ms>0?a.latency_ms+" ms":"–");
+   const tested=node("div","muted",ago(a.last_tested_at));
+   const actions=node("div","row-actions");
+   if(!a.active)actions.append(button("Make active",()=>mutate({action:"activate",id:a.id})));
+   actions.append(button("Test",async e=>{
+    const b=e.currentTarget;b.disabled=true;b.textContent="Testing…";
     try{
      const res=await request({action:"test",id:a.id});
-     if(res.valid){message(a.label+" verified ("+res.latency_ms+"ms).")}
-     else{message(a.label+" failed: "+(res.error||"Connection failed"),true)}
+     if(res.valid){message(a.label+" is working ("+res.latency_ms+" ms).")}
+     else{message(a.label+" failed: "+(res.error||"connection failed"),true)}
      await refresh();
-    }catch(e){message(e.message,true)}
+    }catch(e){message(e.message,true);b.disabled=false;b.textContent="Test"}
    }));
    actions.append(button("Rename",()=>{const label=prompt("Account name",a.label);if(label!==null)mutate({action:"rename",id:a.id,label})}));
-   actions.append(button("Remove",()=>{if(confirm("Remove this account from Dictate? This only clears local credentials. If active, the next saved account will be selected."))mutate({action:"remove",id:a.id})}));
-   row.append(avatar,details,actions);list.append(row)
+   actions.append(button("Remove",()=>{if(confirm("Remove "+a.label+"? Its saved credentials are deleted from this server. If it's active, the next account becomes active."))mutate({action:"remove",id:a.id})},"text-btn danger"));
+   row.append(main,state,latency,tested,actions);list.append(row);
   }
  }catch(e){message(e.message,true)}
 }
 testAllBtn.onclick=async()=>{
  if(busy)return;
- busy=true;
- testAllBtn.disabled=true;
- testAllBtn.textContent="Testing…";
- message("Testing all connections…");
+ busy=true;testAllBtn.disabled=true;testAllBtn.textContent="Testing…";message("Testing all accounts…");
  try{
   const res=await request({action:"test-all"});
-  if(res.summary){
-   const {passed,failed,total}=res.summary;
-   if(failed===0){message("All "+total+" accounts passed.")}
-   else{message(passed+"/"+total+" passed, "+failed+" failed.",true)}
-  }
+  if(res.summary){const {passed,failed,total}=res.summary;if(failed===0){message("All "+total+" accounts are working.")}else{message(passed+" of "+total+" working, "+failed+" failed.",true)}}
   await refresh();
  }catch(e){message(e.message,true)}
- finally{busy=false;testAllBtn.disabled=false;testAllBtn.textContent="⚡ Test all"}
+ finally{busy=false;testAllBtn.disabled=false;testAllBtn.textContent="Test all"}
 };
-add.onclick=async()=>{add.disabled=true;try{await request({action:"login"});await refresh()}catch(e){message(e.message,true);await refresh()}};
-el("copy-link").onclick=async()=>{try{await navigator.clipboard.writeText(loginURL);message("Link copied. Open it in your preferred browser.")}catch(e){linkInput.focus();linkInput.select();message("Select the link above and copy it manually.")}};
+add.onclick=async()=>{add.disabled=true;try{await request({action:"login"});await refresh();loginPanel.scrollIntoView({behavior:"smooth",block:"center"})}catch(e){message(e.message,true);await refresh()}};
+el("copy-link").onclick=async()=>{try{await navigator.clipboard.writeText(loginURL);message("Link copied.")}catch(e){linkInput.focus();linkInput.select();message("Select the link and copy it manually.")}};
 el("cancel-login").onclick=()=>mutate({action:"cancel-login",id:loginID});
-el("submit-callback").onclick=async()=>{const value=callbackInput.value.trim();if(!value){message("Paste the full callback URL first.",true);return}const b=el("submit-callback");b.disabled=true;busy=true;try{await request({action:"callback",callback:value});message("Callback received. Completing sign-in…")}catch(e){message(e.message,true)}finally{callbackInput.value="";b.disabled=false;busy=false}};
+el("submit-callback").onclick=async()=>{const value=callbackInput.value.trim();if(!value){message("Paste the full callback URL first.",true);return}const b=el("submit-callback");b.disabled=true;busy=true;try{await request({action:"callback",callback:value});message("Callback received. Finishing sign-in…")}catch(e){message(e.message,true)}finally{callbackInput.value="";b.disabled=false;busy=false}};
 
-const recordButton=el("record"),testButton=el("test"),playback=el("playback"),testStatus=el("test-status"),result=el("result");
-playback.addEventListener("error",()=>testMessage("Audio playback failed. Please record again or reload the dashboard.",true));
-let recorder=null,microphone=null,audioBlob=null,audioURL="",recording=false,preparing=false,uploading=false,recordTimer=null,recordStart=0;
-function testMessage(text,error=false){testStatus.textContent=text;testStatus.classList.toggle("error",error)}
+/* Endpoint + snippets */
+const endpoint=location.origin+"/v1/audio/transcriptions",baseURL=location.origin+"/v1";
+el("endpoint-url").textContent=endpoint;
+async function copyText(text,btn,done="Copied"){const prev=btn.textContent;try{await navigator.clipboard.writeText(text);btn.textContent=done;setTimeout(()=>btn.textContent=prev,1400)}catch(e){message("Couldn't copy. Select the text manually.",true)}}
+el("copy-endpoint").onclick=e=>copyText(endpoint,e.currentTarget);
+const snippets={
+ curl:()=>`curl ${endpoint} \\\n  -H "Authorization: Bearer YOUR_API_KEY" \\\n  -F file=@recording.wav \\\n  -F model=whisper-1`,
+ python:()=>`from openai import OpenAI\n\nclient = OpenAI(base_url="${baseURL}", api_key="YOUR_API_KEY")\n\nwith open("recording.wav", "rb") as f:\n    result = client.audio.transcriptions.create(model="whisper-1", file=f)\n\nprint(result.text)`,
+ node:()=>`import fs from "node:fs";\nimport OpenAI from "openai";\n\nconst client = new OpenAI({ baseURL: "${baseURL}", apiKey: "YOUR_API_KEY" });\n\nconst result = await client.audio.transcriptions.create({\n  model: "whisper-1",\n  file: fs.createReadStream("recording.wav"),\n});\nconsole.log(result.text);`
+};
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"})[c]);
+let lang="curl";
+function renderSnippet(){el("snippet").innerHTML=esc(snippets[lang]()).replace(/"[^"\n]*"/g,'<span class="s">$&</span>')}
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{lang=t.dataset.lang;document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-selected",x===t));renderSnippet()});
+el("copy-snippet").onclick=e=>copyText(snippets[lang](),e.currentTarget);
+renderSnippet();
+
+/* Playground */
+const recordButton=el("record"),testButton=el("test"),playback=el("playback"),testStatus=el("test-status"),result=el("result"),recordLabel=el("record-label"),meter=el("meter");
+playback.addEventListener("error",()=>testMessage("Playback failed. Record again or reload the page.",true));
+let recorder=null,microphone=null,audioBlob=null,audioURL="",recording=false,preparing=false,uploading=false,recordTimer=null,recordStart=0,meterCtx=null,meterFrame=0;
+function testMessage(text,error=false,ok=false){testStatus.textContent=text;testStatus.classList.toggle("error",error);testStatus.classList.toggle("ok",ok&&!error)}
+function setResult(text,placeholder=false){result.textContent=text;result.classList.toggle("placeholder",placeholder)}
 function updateTestButtons(){
  recordButton.disabled=preparing||uploading||(!activeAccount&&!recording);
  testButton.disabled=!audioBlob||recording||preparing||uploading||!activeAccount;
- el("test-account").textContent=activeAccount?"● Ready with active account: "+activeAccount.label:"Sign in to test an account.";
+ el("test-account").textContent=activeAccount?"Uses "+activeAccount.label+".":"Connect an account first.";
 }
-function releaseMicrophone(){if(microphone){microphone.getTracks().forEach(track=>track.stop());microphone=null}clearInterval(recordTimer);recordTimer=null}
-function stopRecording(){if(recorder&&recorder.state==="recording"){recorder.stop();releaseMicrophone();recording=false;preparing=true;recordButton.textContent="● Record";recordButton.classList.remove("recording");testMessage("Preparing audio…");updateTestButtons()}}
+function startMeter(stream){
+ try{
+  meterCtx=new AudioContext();const analyser=meterCtx.createAnalyser();analyser.fftSize=512;meterCtx.createMediaStreamSource(stream).connect(analyser);
+  const buf=new Float32Array(analyser.fftSize);
+  const tick=()=>{analyser.getFloatTimeDomainData(buf);let sum=0;for(const v of buf)sum+=v*v;const rms=Math.sqrt(sum/buf.length);meter.style.width=Math.min(100,rms*400)+"%";meterFrame=requestAnimationFrame(tick)};tick();
+ }catch(e){}
+}
+function stopMeter(){cancelAnimationFrame(meterFrame);meter.style.width="0";if(meterCtx){meterCtx.close().catch(()=>{});meterCtx=null}}
+function releaseMicrophone(){stopMeter();if(microphone){microphone.getTracks().forEach(track=>track.stop());microphone=null}clearInterval(recordTimer);recordTimer=null}
+function stopRecording(){if(recorder&&recorder.state==="recording"){recorder.stop();releaseMicrophone();recording=false;preparing=true;recordButton.classList.remove("recording");recordLabel.textContent="Record";testMessage("Preparing audio…");updateTestButtons()}}
 async function asWAV(blob){
  const context=new AudioContext();let decoded;
  try{decoded=await context.decodeAudioData(await blob.arrayBuffer())}finally{await context.close()}
@@ -473,45 +463,67 @@ async function asWAV(blob){
  for(let i=0;i<samples.length;i++){const s=Math.max(-1,Math.min(1,samples[i]));view.setInt16(44+i*2,s<0?s*32768:s*32767,true)}
  return new Blob([buffer],{type:"audio/wav"});
 }
+const clock=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
 recordButton.onclick=async()=>{
  if(recording){stopRecording();return}
- if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){testMessage("Audio recording is unavailable. Open this dashboard in a current browser on localhost.",true);return}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){testMessage("Recording isn't available here. Open the dashboard on localhost or HTTPS in a current browser.",true);return}
  preparing=true;updateTestButtons();testMessage("Waiting for microphone permission…");
  try{
   microphone=await navigator.mediaDevices.getUserMedia({audio:true});
   const chunks=[],preferred=["audio/webm;codecs=opus","audio/mp4"].find(type=>MediaRecorder.isTypeSupported(type));
   recorder=preferred?new MediaRecorder(microphone,{mimeType:preferred}):new MediaRecorder(microphone);
   recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  recorder.onerror=()=>{releaseMicrophone();recording=false;preparing=false;recorder=null;recordButton.textContent="● Record";recordButton.classList.remove("recording");testMessage("Recording failed. Please try again.",true);updateTestButtons()};
+  recorder.onerror=()=>{releaseMicrophone();recording=false;preparing=false;recorder=null;recordButton.classList.remove("recording");recordLabel.textContent="Record";testMessage("Recording failed. Try again.",true);updateTestButtons()};
   recorder.onstop=async()=>{
    releaseMicrophone();
    try{
-    const blob=new Blob(chunks,{type:recorder.mimeType});if(!blob.size)throw Error("No audio was captured. Please try again.");audioBlob=await asWAV(blob);
-    if(audioURL)URL.revokeObjectURL(audioURL);audioURL=URL.createObjectURL(audioBlob);playback.src=audioURL;playback.load();playback.hidden=false;result.textContent="Listen to your clip, then click Test transcription.";testMessage("Recording ready. Audio is sent to OpenAI only when you click Test transcription.");
-   }catch(e){audioBlob=null;testMessage(e.message||"Could not prepare audio.",true)}finally{preparing=false;recording=false;updateTestButtons()}
+    const blob=new Blob(chunks,{type:recorder.mimeType});if(!blob.size)throw Error("No audio was captured. Try again.");audioBlob=await asWAV(blob);
+    if(audioURL)URL.revokeObjectURL(audioURL);audioURL=URL.createObjectURL(audioBlob);playback.src=audioURL;playback.load();playback.hidden=false;
+    setResult("Press Transcribe to send the clip.",true);testMessage("Clip ready. Nothing is uploaded until you press Transcribe.");
+   }catch(e){audioBlob=null;testMessage(e.message||"Couldn't prepare the audio.",true)}finally{preparing=false;recording=false;updateTestButtons()}
   };
-  audioBlob=null;playback.hidden=true;recorder.start();recording=true;preparing=false;recordStart=Date.now();recordButton.textContent="■ Stop";recordButton.classList.add("recording");testMessage("Recording · 0s");updateTestButtons();
-  recordTimer=setInterval(()=>{const seconds=Math.floor((Date.now()-recordStart)/1000);testMessage("Recording · "+seconds+"s");if(seconds>=60)stopRecording()},250);
- }catch(e){releaseMicrophone();preparing=false;testMessage(e.name==="NotAllowedError"?"Microphone permission denied. Allow microphone access in your browser and try again.":e.name==="NotFoundError"?"No microphone found. Connect one and try again.":(e.message||"Could not start recording."),true);updateTestButtons()}
+  audioBlob=null;playback.hidden=true;recorder.start();recording=true;preparing=false;recordStart=Date.now();startMeter(microphone);
+  recordButton.classList.add("recording");recordLabel.textContent="Stop 0:00";testMessage("Recording…");updateTestButtons();
+  recordTimer=setInterval(()=>{const s=Math.floor((Date.now()-recordStart)/1000);recordLabel.textContent="Stop "+clock(s);if(s>=60)stopRecording()},250);
+ }catch(e){releaseMicrophone();preparing=false;testMessage(e.name==="NotAllowedError"?"Microphone permission was denied. Allow it in your browser and try again.":e.name==="NotFoundError"?"No microphone found.":(e.message||"Couldn't start recording."),true);updateTestButtons()}
 };
 testButton.onclick=async()=>{
  if(!audioBlob||!activeAccount)return;
- uploading=true;updateTestButtons();result.textContent="Transcribing…";testMessage("Sending audio using "+activeAccount.label+"…");
+ uploading=true;updateTestButtons();setResult("Transcribing…",true);testMessage("Sending with "+activeAccount.label+"…");
  const form=new FormData();form.append("file",audioBlob,"dictate-test.wav");form.append("model","whisper-1");
  const start=performance.now(),controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),120000);
  try{
   const response=await fetch("/accounts/transcriptions",{method:"POST",headers:{"X-Dictate-Request":"1"},body:form,signal:controller.signal}),body=await response.json(),elapsed=((performance.now()-start)/1000).toFixed(1);
-  if(!response.ok){const error=body.error||{};result.textContent=error.message||"Transcription failed.";testMessage("HTTP "+response.status+(error.upstream_status?" · Upstream "+error.upstream_status:"")+" · "+(error.code||"request_failed")+" · "+elapsed+"s",true);return}
-  result.textContent=body.text||"(No speech detected)";testMessage("✓ HTTP "+response.status+" · "+elapsed+"s · Transcription completed.");
- }catch(e){result.textContent="No transcript returned.";testMessage(e.name==="AbortError"?"The test timed out after 120 seconds. Try a shorter clip.":"Could not reach the transcription service. "+e.message,true)}finally{clearTimeout(timeout);uploading=false;updateTestButtons()}
+  if(!response.ok){const error=body.error||{};setResult(error.message||"Transcription failed.",true);testMessage("HTTP "+response.status+(error.upstream_status?" · upstream "+error.upstream_status:"")+" · "+(error.code||"request_failed")+" · "+elapsed+"s",true);return}
+  setResult(body.text||"(No speech detected)",!body.text);testMessage("HTTP "+response.status+" · "+elapsed+"s",false,true);
+ }catch(e){setResult("No transcript returned.",true);testMessage(e.name==="AbortError"?"Timed out after 120 seconds. Try a shorter clip.":"Couldn't reach the server. "+e.message,true)}finally{clearTimeout(timeout);uploading=false;updateTestButtons()}
 };
 window.addEventListener("pagehide",()=>{releaseMicrophone();if(audioURL)URL.revokeObjectURL(audioURL)});
+
+/* API keys */
+const keyStatus=(text,error=false)=>{el("key-status").textContent=text;el("key-status").classList.toggle("error",error)};
 async function keysRequest(data){const r=await fetch("/accounts/keys",data?{method:"POST",headers:{"Content-Type":"application/json","X-Dictate-Request":"1"},body:JSON.stringify(data)}:{});if(r.status===401){location.replace("/accounts");throw Error("Dashboard locked")}const d=await r.json();if(!r.ok)throw Error(d.error||"Request failed");return d}
-async function refreshKeys(){try{const data=await keysRequest();const container=el("keys");container.replaceChildren();if(!data.keys.length){const p=document.createElement("p");p.textContent="No API keys yet.";p.style.marginTop="14px";p.style.color="#9ca3af";p.style.fontSize="13px";container.append(p)}for(const key of data.keys){const row=document.createElement("div");row.className="row key-row";const details=document.createElement("div");details.className="details";const name=document.createElement("div");name.style.fontWeight="600";name.style.fontSize="13.5px";name.style.color="#f3f4f6";name.textContent=key.name;const meta=document.createElement("div");meta.className="meta";meta.style.fontFamily="ui-monospace, monospace";meta.textContent=key.prefix+"… · Created "+new Date(key.created_at).toLocaleDateString();details.append(name,meta);row.append(details,button("Revoke",async()=>{if(!confirm("Revoke "+key.name+"? Consumers using this key will stop working."))return;try{await keysRequest({action:"revoke",id:key.id});el("key-status").textContent="Key revoked.";await refreshKeys()}catch(e){el("key-status").textContent=e.message}}));container.append(row)}}catch(e){el("key-status").textContent=e.message}}
-el("create-key").onsubmit=async e=>{e.preventDefault();if(!el("new-key").hidden){el("key-status").textContent="Copy or dismiss the current key before creating another.";return}el("create-key-button").disabled=true;try{const data=await keysRequest({action:"create",name:el("key-name").value});el("key-value").value=data.key;el("new-key").hidden=false;el("key-name").value="";el("key-status").textContent="Key created. Keep it private.";await refreshKeys()}catch(e){el("key-status").textContent=e.message}finally{el("create-key-button").disabled=false}};
-el("copy-key").onclick=async()=>{try{await navigator.clipboard.writeText(el("key-value").value);el("key-status").textContent="Key copied."}catch(e){el("key-value").focus();el("key-value").select();el("key-status").textContent="Select and copy the key manually."}};
-el("dismiss-key").onclick=()=>{el("key-value").value="";el("new-key").hidden=true;el("key-status").textContent=""};
+async function refreshKeys(){
+ try{
+  const data=await keysRequest(),container=el("keys");container.replaceChildren();
+  el("stat-keys").textContent=data.keys.length;el("key-count").textContent=data.keys.length?data.keys.length:"";
+  if(!data.keys.length){container.append(node("div","empty muted","No keys yet."))}
+  for(const key of data.keys){
+   const row=node("div","tr"),main=node("div","cell-main");
+   main.append(node("div","acct-name",key.name),node("div","num",key.prefix+"…"));
+   row.append(main,node("div","muted",new Date(key.created_at).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})),
+    button("Revoke",async()=>{if(!confirm("Revoke "+key.name+"? Apps using it will stop working."))return;try{await keysRequest({action:"revoke",id:key.id});keyStatus("Key revoked.");await refreshKeys()}catch(e){keyStatus(e.message,true)}},"text-btn danger"));
+   container.append(row);
+  }
+ }catch(e){keyStatus(e.message,true)}
+}
+el("create-key").onsubmit=async e=>{e.preventDefault();if(!el("new-key").hidden){keyStatus("Copy or dismiss the current key first.",true);return}el("create-key-button").disabled=true;try{const data=await keysRequest({action:"create",name:el("key-name").value});el("key-value").value=data.key;el("new-key").hidden=false;el("key-name").value="";keyStatus("");await refreshKeys()}catch(e){keyStatus(e.message,true)}finally{el("create-key-button").disabled=false}};
+el("copy-key").onclick=e=>copyText(el("key-value").value,e.currentTarget);
+el("dismiss-key").onclick=()=>{el("key-value").value="";el("new-key").hidden=true;keyStatus("")};
 refreshKeys();
-el("lock").onclick=async()=>{try{const r=await fetch("/accounts/auth",{method:"POST",headers:{"Content-Type":"application/json","X-Dictate-Request":"1"},body:JSON.stringify({action:"logout"})});if(!r.ok)throw Error("Could not lock dashboard");location.replace("/accounts")}catch(e){message(e.message,true)}};
+
+el("lock").onclick=async()=>{try{const r=await fetch("/accounts/auth",{method:"POST",headers:{"Content-Type":"application/json","X-Dictate-Request":"1"},body:JSON.stringify({action:"logout"})});if(!r.ok)throw Error("Couldn't lock the dashboard");location.replace("/accounts")}catch(e){message(e.message,true)}};
 refresh();setInterval(()=>{if(!busy)refresh()},4000);
-</script></html>
+</script>
+</body>
+</html>
