@@ -69,6 +69,33 @@ jobs:
             *) test "$os_arch" = AMD64 ;;
           esac
 
+  service:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Start a systemd user session
+        if: runner.os == 'Linux'
+        run: |
+          sudo loginctl enable-linger "$USER"
+          uid=$(id -u)
+          for _ in $(seq 1 30); do [ -S "/run/user/$uid/bus" ] && break; sleep 1; done
+          echo "XDG_RUNTIME_DIR=/run/user/$uid" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" >> "$GITHUB_ENV"
+      - name: Install, stop, start, upgrade and uninstall the service
+        shell: bash
+        run: |
+          exe="bin/codex-transcribe$(go env GOEXE)"
+          go build -o "$exe" .
+          bash scripts/service-smoke.sh "$exe"
+
   voxtype-installer:
     runs-on: ubuntu-latest
     steps:
