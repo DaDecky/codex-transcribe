@@ -15,6 +15,8 @@ down() {
     echo "service is still answering on $listen" >&2; return 1
 }
 step() { echo; echo "== $*"; }
+# Print the status output and check it contains $1 (no /dev/stderr on Git Bash).
+status_has() { local out; out=$("$exe" service status); echo "$out"; grep -q "$1" <<<"$out"; }
 
 step install
 "$exe" service install -listen "$listen"
@@ -22,7 +24,7 @@ up
 health | grep -q '"service":"codex-transcribe"'
 
 step status
-"$exe" service status | tee /dev/stderr | grep -q "Running: yes"
+status_has "Running: yes"
 if [ "${RUNNER_OS:-}" = Windows ]; then
     reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' //v "Codex Transcribe"
 fi
@@ -30,7 +32,7 @@ fi
 step stop
 "$exe" service stop
 down
-"$exe" service status | grep -q "Running: no"
+status_has "Running: no"
 
 step start
 "$exe" service start
@@ -43,5 +45,5 @@ up
 step uninstall
 "$exe" service uninstall
 down
-"$exe" service status | tee /dev/stderr | grep -q "Not installed"
+status_has "Not installed"
 echo; echo "service lifecycle OK"
