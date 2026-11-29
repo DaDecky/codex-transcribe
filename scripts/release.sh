@@ -36,19 +36,30 @@ cp -R docs "$work_dir/"
 mkdir -p "$work_dir/scripts"
 cp scripts/install-voxtype.py scripts/voxtype_config.py "$work_dir/scripts/"
 archives=()
-for os in linux darwin; do
-    for arch in amd64 arm64; do
+for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+    os=${target%/*}
+    arch=${target#*/}
+    exe=codex-transcribe
+    [[ $os == windows ]] && exe=codex-transcribe.exe
+    rm -f "$work_dir/codex-transcribe" "$work_dir/codex-transcribe.exe"
+    CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build \
+        -trimpath -ldflags "-s -w -X main.version=$version" \
+        -o "$work_dir/$exe" .
+    if [[ $os == windows ]]; then
+        # Windows users expect .zip; the Voxtype installer is Linux-only.
+        archive="codex-transcribe_${version}_${os}_${arch}.zip"
+        echo "Building $archive"
+        rm -f "$output_dir/$archive"
+        (cd "$work_dir" && zip -qr "$output_dir/$archive" "$exe" LICENSE README.md docs)
+    else
         archive="codex-transcribe_${version}_${os}_${arch}.tar.gz"
         echo "Building $archive"
-        CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build \
-            -trimpath -ldflags "-s -w -X main.version=$version" \
-            -o "$work_dir/codex-transcribe" .
-        tar -czf "$output_dir/$archive" -C "$work_dir" codex-transcribe LICENSE README.md docs scripts
-        archives+=("$archive")
-    done
+        tar -czf "$output_dir/$archive" -C "$work_dir" "$exe" LICENSE README.md docs scripts
+    fi
+    archives+=("$archive")
 done
 
-# Hash only this invocation's four archives, even if the directory has old assets.
+# Hash only this invocation's archives, even if the directory has old assets.
 (
     cd -- "$output_dir"
     : > SHA256SUMS

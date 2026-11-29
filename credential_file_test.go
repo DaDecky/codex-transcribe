@@ -3,11 +3,12 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
 func TestFileCredentialLifecycle(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	t.Setenv("CODEX_DICTATE_CREDENTIAL_STORE", "file")
 	// Headless login must not require a desktop Secret Service executable.
 	t.Setenv("PATH", t.TempDir())
@@ -30,7 +31,7 @@ func TestFileCredentialLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(path)
-	if err != nil || info.Mode().Perm() != 0600 {
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0600) {
 		t.Fatalf("expected private credential file: %v", err)
 	}
 	s.RefreshToken = "rotated"
@@ -41,14 +42,17 @@ func TestFileCredentialLifecycle(t *testing.T) {
 	if err != nil || s.RefreshToken != "rotated" {
 		t.Fatalf("refresh not persisted: %v", err)
 	}
-	if err := os.Chmod(path, 0644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := readAccounts(); err == nil {
-		t.Fatal("accepted world-readable credentials")
-	}
-	if err := os.Chmod(path, 0600); err != nil {
-		t.Fatal(err)
+	// Windows has no Unix permission bits; %AppData% ACLs protect the file.
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(path, 0644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := readAccounts(); err == nil {
+			t.Fatal("accepted world-readable credentials")
+		}
+		if err := os.Chmod(path, 0600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := saveAccounts(accountStore{}); err != nil {
 		t.Fatal(err)
@@ -63,7 +67,7 @@ func TestFileCredentialLifecycle(t *testing.T) {
 }
 
 func TestMalformedFileCredentialsAreNotOverwritten(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	t.Setenv("CODEX_DICTATE_CREDENTIAL_STORE", "file")
 	if _, err := keyring("store", []byte("invalid-json")); err != nil {
 		t.Fatal(err)

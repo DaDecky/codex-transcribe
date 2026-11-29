@@ -48,7 +48,7 @@ with open("recording.wav", "rb") as f:
 - **🎙️ Built-in Playground:** Record from your mic and transcribe right in the browser.
 - **🔁 Multi-account Failover:** Standby accounts take over automatically when the active one fails.
 - **🐧 System-wide Voice Typing:** Pre-configured [Voxtype integration](docs/voxtype.md) for global Linux push-to-talk speech-to-text.
-- **🔒 Privacy & Security:** Local loopback by default, OS Secret Service keyring storage, password-protected dashboard, and no server-side audio retention.
+- **🔒 Privacy & Security:** Local loopback by default, credentials in your OS's native secure store, password-protected dashboard, and no server-side audio retention.
 - **🐳 One-Command Deployment:** Run anywhere with Docker Compose or a standalone Go binary.
 
 ---
@@ -61,6 +61,18 @@ Open `http://127.0.0.1:8378/accounts` to connect ChatGPT accounts (free or paid)
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-ui-dark.png">
   <img alt="Codex Transcribe web dashboard" src="docs/assets/dashboard-ui.png">
 </picture>
+
+---
+
+## 🖥️ Platform Support
+
+| | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| Architectures | x64, ARM64 | Intel, Apple Silicon | x64, ARM64 |
+| Credentials stored in | Your Windows profile, encrypted with DPAPI | macOS Keychain | Desktop keyring (Secret Service) |
+| Release download | `.zip` | `.tar.gz` | `.tar.gz` |
+
+Windows builds ship from the first release after this change. Docker works everywhere Docker does. Headless servers without a keyring can set `CODEX_DICTATE_CREDENTIAL_STORE=file`.
 
 ---
 
@@ -149,7 +161,7 @@ For Oh My Pi users, native recording is managed automatically via [omp-dictation
 | Flag / Environment Variable | Default | Description |
 | --- | --- | --- |
 | `-listen` | `127.0.0.1:8378` | Host and port to bind |
-| `CODEX_DICTATE_CREDENTIAL_STORE` | `keyring` | Credential backend (`keyring` or `file`) |
+| `CODEX_DICTATE_CREDENTIAL_STORE` | `keyring` | Credential backend: `keyring` (the OS-native store, see [Platform support](#-platform-support)) or `file` (headless/Docker) |
 | `CODEX_DICTATE_PUBLIC_URL` | *(none)* | Public HTTPS origin when running behind reverse proxy |
 | `CODEX_TRANSCRIBE_API_KEY` | *(none)* | Optional static consumer Bearer key |
 | `-auth-file` | `~/.codex/auth.json` | Explicit path for legacy Codex auth file |

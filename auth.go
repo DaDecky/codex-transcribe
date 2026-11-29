@@ -15,7 +15,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -33,6 +32,9 @@ var oauthHTTP = &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*htt
 var sessionMu sync.Mutex
 var errNoSession = errors.New("no Dictate keyring session")
 
+// credentialAccount names the native keyring item; tests override it.
+var credentialAccount = "chatgpt"
+
 type session struct {
 	AccessToken  string `json:"access_token"`
 	RefreshToken string `json:"refresh_token"`
@@ -41,32 +43,15 @@ type session struct {
 	ExpiresAt    int64  `json:"expires_at"`
 }
 
-// No credential values appear in argv, errors or logs. secret-tool delegates
-// persistence and at-rest protection to the desktop Secret Service.
+// keyring reads, writes or clears the single credential record. The native
+// backend is chosen per OS (see credstore_*.go); the file backend is an explicit
+// opt-in for headless containers. No credential values appear in argv, errors
+// or logs.
 func keyring(action string, input []byte) ([]byte, error) {
 	if os.Getenv("CODEX_DICTATE_CREDENTIAL_STORE") == "file" {
 		return fileCredentials(action, input)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	args := []string{action}
-	if action == "store" {
-		args = append(args, "--label=Codex Dictate ChatGPT (experimental)")
-	}
-	args = append(args, "application", "codex-dictate", "session", "chatgpt")
-	cmd := exec.CommandContext(ctx, "secret-tool", args...)
-	if input != nil {
-		cmd.Stdin = strings.NewReader(string(input))
-	}
-	out, err := cmd.Output()
-	if err != nil {
-		var exitErr *exec.ExitError
-		if action == "lookup" && errors.As(err, &exitErr) && exitErr.ExitCode() == 1 && len(out) == 0 && len(exitErr.Stderr) == 0 {
-			return nil, errNoSession
-		}
-		return nil, fmt.Errorf("credential store unavailable or session missing; unlock your desktop keyring and run codex-transcribe auth login")
-	}
-	return out, nil
+	return nativeCredentials(action, input)
 }
 
 type account struct {
@@ -136,7 +121,7 @@ func normalizeAccountLabels(a *accountStore) bool {
 var readAccounts = func() (accountStore, error) {
 	b, err := keyring("lookup", nil)
 	if err != nil {
-		// secret-tool exit 1 with no output means no matching item; all other
+		// errNoSession means no stored record yet; all other
 		// failures must remain visible instead of overwriting an inaccessible store.
 		if errors.Is(err, errNoSession) {
 			return accountStore{Accounts: []account{}}, nil
@@ -413,18 +398,18 @@ func sessionLock() (func(), error) {
 	}
 	deadline := time.Now().Add(30 * time.Second)
 	for {
-		err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
-		if err == nil {
+		locked, err := tryLockFile(f)
+		if locked {
 			break
 		}
-		if (err != syscall.EWOULDBLOCK && err != syscall.EAGAIN) || time.Now().After(deadline) {
+		if err != nil || time.Now().After(deadline) {
 			f.Close()
 			sessionMu.Unlock()
 			return nil, errors.New("Dictate session busy; try again")
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	return func() { syscall.Flock(int(f.Fd()), syscall.LOCK_UN); f.Close(); sessionMu.Unlock() }, nil
+	return func() { unlockFile(f); f.Close(); sessionMu.Unlock() }, nil
 }
 
 func loadAuth() (string, string, error) {
@@ -711,7 +696,7 @@ func beginLogin() (string, <-chan error, error) {
 		if activeAttempt == attempt {
 			activeAttempt = nil
 			loginPending = false
-			loginMessage = "Account saved in the OS keyring."
+			loginMessage = "Account saved in the " + credentialStoreName() + "."
 			if err != nil {
 				loginMessage = err.Error()
 			}
@@ -727,7 +712,7 @@ func login() error {
 		return err
 	}
 	fmt.Println("Experimental login using the Codex public OAuth client. Complete sign-in on the OpenAI browser page.")
-	if err := exec.Command("xdg-open", link).Run(); err != nil {
+	if err := openBrowser(link); err != nil {
 		fmt.Println("Open:", link)
 	} else {
 		fmt.Println("Browser opened; waiting for login...")
@@ -741,7 +726,7 @@ func login() error {
 		if err != nil {
 			return err
 		}
-		fmt.Println("Signed in. Credentials saved in OS keyring.")
+		fmt.Printf("Signed in. Credentials saved in the %s.\n", credentialStoreName())
 		return nil
 	}
 }
@@ -761,19 +746,7 @@ func keyringProbe() ([]byte, error) {
 		removeErr := os.Remove(name)
 		return nil, errors.Join(closeErr, removeErr)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "secret-tool", "store", "--label=Codex Dictate keyring check", "application", "codex-dictate", "session", "probe")
-	cmd.Stdin = strings.NewReader("keyring-check")
-	if err := cmd.Run(); err != nil {
-		return nil, errors.New("desktop keyring unavailable; unlock it before auth login")
-	}
-	ctx2, cancel2 := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel2()
-	if err := exec.CommandContext(ctx2, "secret-tool", "clear", "application", "codex-dictate", "session", "probe").Run(); err != nil {
-		return nil, errors.New("could not remove keyring probe")
-	}
-	return nil, nil
+	return nil, nativeProbe()
 }
 
 func authCommand(args []string) error {

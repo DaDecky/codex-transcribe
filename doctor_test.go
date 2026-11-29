@@ -88,6 +88,7 @@ func TestDoctorAuthPrecedence(t *testing.T) {
 	envAuth := doctorAuthFile(t, `{"tokens":{"access_token":"token"}}`)
 	explicitAuth := doctorAuthFile(t, `{"tokens":{"access_token":"token"}}`)
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("CODEX_HOME", codexHome)
 	t.Setenv("CODEX_TRANSCRIBE_AUTH_FILE", envAuth)
 	for _, tc := range []struct {
@@ -128,6 +129,7 @@ func TestDoctorAuthPrecedence(t *testing.T) {
 
 func TestVersionBeforeAuthResolution(t *testing.T) {
 	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
 	t.Setenv("CODEX_HOME", "")
 	t.Setenv("CODEX_TRANSCRIBE_AUTH_FILE", "")
 	var output, stderr bytes.Buffer

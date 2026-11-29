@@ -31,7 +31,7 @@ func fileCredentials(action string, input []byte) ([]byte, error) {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, errNoSession
 		}
-		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
+		if err != nil || !info.Mode().IsRegular() || !ownerOnly(info) {
 			return nil, errors.New("credential file must be a regular file with owner-only permissions")
 		}
 		b, err := os.ReadFile(path)
@@ -68,4 +68,24 @@ func fileCredentials(action string, input []byte) ([]byte, error) {
 	default:
 		return nil, errors.New("unsupported credential operation")
 	}
+}
+
+// writeFileAtomic replaces path with data via a synced temporary file.
+func writeFileAtomic(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".credentials-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(data)
+	if err == nil {
+		err = f.Sync()
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
 }

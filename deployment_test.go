@@ -59,7 +59,7 @@ func TestPublicDashboardGuard(t *testing.T) {
 }
 
 func TestPublicBootstrapPasswordPersistence(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	t.Setenv("CODEX_DICTATE_PUBLIC_URL", "https://dictate.example.com")
 	t.Setenv("CODEX_DICTATE_DASHBOARD_PASSWORD_FILE", "")
 	unlock, err := sessionLock()

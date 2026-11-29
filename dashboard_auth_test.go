@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -23,7 +24,7 @@ func authRequest(action, password, confirm string, cookie *http.Cookie) *httptes
 	return w
 }
 func TestPasswordGateSetupPersistenceAndRevocation(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	unlock, err := sessionLock()
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +59,7 @@ func TestPasswordGateSetupPersistenceAndRevocation(t *testing.T) {
 		t.Fatal("plaintext password persisted")
 	}
 	info, _ := os.Stat(path)
-	if info.Mode().Perm() != 0600 {
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0600 {
 		t.Fatal("unsafe config permissions")
 	}
 	unlock, _ = sessionLock()
@@ -109,7 +110,7 @@ func TestPasswordGateSetupPersistenceAndRevocation(t *testing.T) {
 	}
 }
 func TestPasswordLoginThrottled(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	passwordLimit.Lock()
 	passwordLimit.failures = 0
 	passwordLimit.until = time.Time{}

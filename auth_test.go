@@ -29,7 +29,7 @@ func fakeAccounts(t *testing.T, initial accountStore) *accountStore {
 	return &current
 }
 func TestConcurrentRefreshUsesRotatedTokenOnce(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	t.Setenv("CODEX_DICTATE_AUTH_MODE", "")
 	store := fakeAccounts(t, accountStore{Active: "one", Accounts: []account{{ID: "one", Session: session{AccessToken: "expired", RefreshToken: "original", ExpiresAt: 1}}}})
 	calls := 0
@@ -101,7 +101,7 @@ func TestTokenErrorsNeverExposeCredentials(t *testing.T) {
 	}
 }
 func TestAccountAPIOnlyReturnsPublicFieldsAndPreservesOtherAccounts(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	store := fakeAccounts(t, accountStore{Active: "one", Accounts: []account{{ID: "one", Label: "First", Session: session{AccessToken: "ACCESS_SECRET", RefreshToken: "REFRESH_SECRET", ExpiresAt: time.Now().Add(time.Hour).Unix()}}, {ID: "two", Label: "Second", Session: session{AccessToken: "OTHER_SECRET"}}}})
 	w := httptest.NewRecorder()
 	accountAPI(w, httptest.NewRequest("GET", "/accounts/api", nil))
@@ -141,7 +141,7 @@ func TestDashboardBlocksCrossOriginAndRebinding(t *testing.T) {
 	}
 }
 func TestRefreshFailureDoesNotFallbackToCodex(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	t.Setenv("CODEX_DICTATE_AUTH_MODE", "")
 	old := readAccounts
 	readAccounts = func() (accountStore, error) { return accountStore{}, errors.New("keyring locked") }
@@ -164,7 +164,7 @@ func TestPKCEAuthorization(t *testing.T) {
 }
 
 func TestStandaloneTranscriptionUsesSelectedKeyringAccount(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	store := fakeAccounts(t, accountStore{Active: "second", Accounts: []account{
 		{ID: "first", Session: session{AccessToken: "first-token", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
 		{ID: "second", Session: session{AccessToken: "second-token", AccountID: "second-account", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
@@ -247,7 +247,7 @@ func TestDashboardAllowsLocalRecordedAudioPlayback(t *testing.T) {
 }
 
 func TestMultiAccountFallbackOnUpstreamError(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	store := fakeAccounts(t, accountStore{Active: "first", Accounts: []account{
 		{ID: "first", Session: session{AccessToken: "first-token", AccountID: "first-acc", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
 		{ID: "second", Session: session{AccessToken: "second-token", AccountID: "second-acc", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
@@ -291,7 +291,7 @@ func TestMultiAccountFallbackOnUpstreamError(t *testing.T) {
 }
 
 func TestMultiAccountSkipsPreviouslyFailedAccount(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	_ = fakeAccounts(t, accountStore{Active: "first", Accounts: []account{
 		{ID: "first", LastError: "rejected earlier", LastErrorAt: time.Now().Unix(), Session: session{AccessToken: "first-token", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
 		{ID: "second", Session: session{AccessToken: "second-token", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
@@ -315,7 +315,7 @@ func TestMultiAccountSkipsPreviouslyFailedAccount(t *testing.T) {
 }
 
 func TestReconnectOrActivateClearsError(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	store := fakeAccounts(t, accountStore{Active: "second", Accounts: []account{
 		{ID: "first", LastError: "error", LastErrorAt: 12345, Session: session{AccountID: "my-acc", AccessToken: "old", RefreshToken: "ref", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
 		{ID: "second", Session: session{AccessToken: "second", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
@@ -351,7 +351,7 @@ func TestReconnectOrActivateClearsError(t *testing.T) {
 }
 
 func TestAccountConnectionTestAPI(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	store := fakeAccounts(t, accountStore{Active: "one", Accounts: []account{
 		{ID: "one", Label: "Good Account", Session: session{AccessToken: "good-token", RefreshToken: "ref", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
 		{ID: "two", Label: "Bad Account", Session: session{AccessToken: "bad-token", RefreshToken: "ref", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
@@ -408,7 +408,7 @@ func TestAccountConnectionTestAPI(t *testing.T) {
 }
 
 func TestAccountDefaultEmailLabel(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	t.Setenv("CODEX_DICTATE_AUTH_MODE", "")
 
 	// 1. Direct email claim
