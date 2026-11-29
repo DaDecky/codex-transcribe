@@ -63,8 +63,10 @@ func (p *proxy) handler() http.Handler {
 	})))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, struct {
-			Status string `json:"status"`
-		}{"ok"})
+			Status  string `json:"status"`
+			Service string `json:"service"`
+			Version string `json:"version"`
+		}{"ok", "codex-transcribe", version})
 	})
 	mux.HandleFunc("POST /v1/audio/transcriptions", p.transcribe)
 	// Register the path separately so wrong methods also use the JSON error contract.

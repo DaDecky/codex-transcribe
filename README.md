@@ -78,23 +78,14 @@ Windows builds are available from v0.2.0. Docker works everywhere Docker does. H
 
 ## 🚀 Quick Start
 
-### Option 1: Docker Compose (Recommended)
+### Option 1: Background service (recommended)
 
-```sh
-git clone https://github.com/DaDecky/codex-transcribe.git
-cd codex-transcribe
-docker compose up -d --build
-```
-Open **`http://127.0.0.1:8378/accounts`**, set your dashboard password, connect your ChatGPT account (a free one is fine), and create an API key. That's it: you now have a free Whisper-compatible endpoint.
-
-### Option 2: Pre-built Binary
-
-Download the latest release, verify its checksum, and start it. Then open **`http://127.0.0.1:8378/accounts`** and connect your ChatGPT account.
+Download the release for your OS, verify its checksum, and install it as a background service. It starts right away and again every time you log in, with no terminal window to keep open. No administrator rights are needed.
 
 **Windows (PowerShell):**
 
 ```powershell
-$version = "v0.2.0"
+$version = "v0.3.0"
 $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
 $zip = "codex-transcribe_${version}_windows_${arch}.zip"
 $base = "https://github.com/DaDecky/codex-transcribe/releases/download/$version"
@@ -104,13 +95,13 @@ Invoke-WebRequest "$base/$zip.sha256" -OutFile "$zip.sha256"
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne (Get-Content "$zip.sha256").Split(" ")[0]) { throw "Checksum mismatch" }
 
 Expand-Archive $zip -DestinationPath codex-transcribe
-.\codex-transcribe\codex-transcribe.exe
+.\codex-transcribe\codex-transcribe.exe service install
 ```
 
 **macOS / Linux:**
 
 ```sh
-version=v0.2.0
+version=v0.3.0
 platform=$(uname -s | tr '[:upper:]' '[:lower:]')
 arch=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')
 archive="codex-transcribe_${version}_${platform}_${arch}.tar.gz"
@@ -119,14 +110,36 @@ base="https://github.com/DaDecky/codex-transcribe/releases/download/${version}"
 curl -fLO "${base}/${archive}"
 curl -fLO "${base}/${archive}.sha256"
 (sha256sum -c "${archive}.sha256" 2>/dev/null || shasum -a 256 -c "${archive}.sha256") \
-  && tar -xzf "${archive}" && ./codex-transcribe
+  && tar -xzf "${archive}" && ./codex-transcribe service install
 ```
+
+Then open **`http://127.0.0.1:8378/accounts`**, set your dashboard password, connect your ChatGPT account (a free one is fine), and create an API key. That's it: you now have a free Whisper-compatible endpoint.
+
+| | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| Runs from | `%LocalAppData%\Programs\codex-transcribe` | `~/Library/Application Support/codex-transcribe/bin` | `~/.local/share/codex-transcribe/bin` |
+| Starts at login via | `HKCU\…\Run` entry | LaunchAgent | systemd user unit |
+| Logs | `%LocalAppData%\codex-transcribe\logs` | `~/Library/Logs/codex-transcribe.log` | `journalctl --user -u codex-transcribe` |
+
+Manage it with `codex-transcribe service status | stop | start | uninstall`. Uninstalling keeps your accounts, API keys and dashboard password. To upgrade, download the new release and run `service install` again.
 
 The binaries are not code-signed yet: Windows SmartScreen may ask you to confirm, and on macOS you may need to allow the app in **System Settings → Privacy & Security**.
 
-### Option 3: Build from Source
+### Option 2: Docker Compose
 
-Requires Go 1.27.1+:
+Best for servers and homelabs:
+
+```sh
+git clone https://github.com/DaDecky/codex-transcribe.git
+cd codex-transcribe
+docker compose up -d --build
+```
+
+Then open **`http://127.0.0.1:8378/accounts`** as above. See the [Docker guide](docs/docker.md) for remote hosts.
+
+### Option 3: Run in a terminal or build from source
+
+To try it without installing anything, run the downloaded binary directly (`codex-transcribe.exe` or `./codex-transcribe`); it stops when you close the terminal. To build it yourself (Go 1.27.1+):
 
 ```sh
 git clone https://github.com/DaDecky/codex-transcribe.git

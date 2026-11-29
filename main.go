@@ -49,6 +49,18 @@ func validateListen(addr, apiKey string) error {
 	return nil
 }
 
+// openLogFile appends to path, starting over once it exceeds 5 MiB.
+func openLogFile(path string) (*os.File, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return nil, err
+	}
+	flags := os.O_CREATE | os.O_WRONLY | os.O_APPEND
+	if info, err := os.Stat(path); err == nil && info.Size() > 5<<20 {
+		flags |= os.O_TRUNC
+	}
+	return os.OpenFile(path, flags, 0600)
+}
+
 func run() error {
 	return runCLI(os.Args[1:], os.Stdout, os.Stderr)
 }
@@ -56,6 +68,9 @@ func run() error {
 func runCLI(args []string, stdout, stderr io.Writer) error {
 	if len(args) > 0 && args[0] == "auth" {
 		return authCommand(args)
+	}
+	if len(args) > 0 && args[0] == "service" {
+		return serviceCommand(args[1:], stdout)
 	}
 	doctor := len(args) > 0 && args[0] == "doctor"
 	if doctor {
@@ -69,6 +84,7 @@ func runCLI(args []string, stdout, stderr io.Writer) error {
 	timeout := flags.Duration("timeout", 90*time.Second, "upstream transcription timeout")
 	maxUpload := flags.Int64("max-upload-mib", 25, "maximum entire multipart request size in MiB")
 	showVersion := flags.Bool("version", false, "print version and exit")
+	logFile := flags.String("log-file", "", "append logs to this file instead of stderr (used by the Windows background service)")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -81,6 +97,14 @@ func runCLI(args []string, stdout, stderr io.Writer) error {
 	if *showVersion {
 		fmt.Fprintf(stdout, "codex-transcribe %s\n", version)
 		return nil
+	}
+	if *logFile != "" {
+		f, err := openLogFile(*logFile)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		log.SetOutput(f)
 	}
 	if store := os.Getenv("CODEX_DICTATE_CREDENTIAL_STORE"); store != "" && store != "keyring" && store != "file" {
 		return errors.New("CODEX_DICTATE_CREDENTIAL_STORE must be keyring or file")
