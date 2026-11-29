@@ -10,7 +10,7 @@ import (
 )
 
 func TestManagedConsumerKeyLifecycle(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	p := testProxy(t, successfulUpstream)
 	p.managedKeys = true
 	if authRequest("setup", "test-only-password", "test-only-password", nil).Code != 200 {
@@ -71,7 +71,7 @@ func TestManagedConsumerKeyLifecycle(t *testing.T) {
 	assertError(t, serve(p, r), 401, "invalid_api_key")
 }
 func TestKeysAndDashboardTranscriptionRequireDashboardSession(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	p := testProxy(t, successfulUpstream)
 	p.managedKeys = true
 	created := authRequest("setup", "test-only-password", "test-only-password", nil)
@@ -103,7 +103,7 @@ func TestKeysAndDashboardTranscriptionRequireDashboardSession(t *testing.T) {
 	assertError(t, serve(p, r), 401, "invalid_api_key")
 }
 func TestConsumerKeyDoesNotUnlockDashboard(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfig(t)
 	p := testProxy(t, successfulUpstream)
 	p.managedKeys = true
 	p.apiKey = "environment-key"

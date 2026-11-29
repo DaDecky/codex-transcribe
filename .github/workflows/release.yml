@@ -34,7 +34,7 @@ jobs:
           python-version: '3.11'
       - name: Test Voxtype installation and rollback
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
-      - name: Build four release archives and checksums
+      - name: Build release archives and checksums
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: bash scripts/release.sh "$RELEASE_TAG" dist
@@ -44,6 +44,8 @@ jobs:
           path: |
             dist/*.tar.gz
             dist/*.tar.gz.sha256
+            dist/*.zip
+            dist/*.zip.sha256
             dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 7
@@ -70,13 +72,21 @@ jobs:
             arch: arm64
             runner: macos-15
             native: Darwin/arm64
+          - os: windows
+            arch: amd64
+            runner: windows-latest
+            native: Windows/AMD64
+          - os: windows
+            arch: arm64
+            runner: windows-11-arm
+            native: Windows/ARM64
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: release-assets
           path: dist
-      # These runners are native for all four targets. Cross-compiling in the
+      # These runners are native for all six targets. Cross-compiling in the
       # build job is NOT execution coverage. This smoke exercises CLI startup,
       # help and the embedded version only, not authenticated transcription,
       # all OS versions, macOS signing/notarization or desktop integrations.
@@ -89,9 +99,16 @@ jobs:
           EXPECTED_NATIVE: ${{ matrix.native }}
         run: |
           set -euo pipefail
-          test "$(uname -s)/$(uname -m)" = "$EXPECTED_NATIVE"
+          if [ "$TARGET_OS" = windows ]; then
+            test "Windows/$PROCESSOR_ARCHITECTURE" = "$EXPECTED_NATIVE"
+            archive="codex-transcribe_${RELEASE_TAG}_${TARGET_OS}_${TARGET_ARCH}.zip"
+            exe=codex-transcribe.exe
+          else
+            test "$(uname -s)/$(uname -m)" = "$EXPECTED_NATIVE"
+            archive="codex-transcribe_${RELEASE_TAG}_${TARGET_OS}_${TARGET_ARCH}.tar.gz"
+            exe=codex-transcribe
+          fi
           cd dist
-          archive="codex-transcribe_${RELEASE_TAG}_${TARGET_OS}_${TARGET_ARCH}.tar.gz"
           if command -v sha256sum >/dev/null 2>&1; then
             sha256sum -c SHA256SUMS
             sha256sum -c "$archive.sha256"
@@ -100,11 +117,15 @@ jobs:
             shasum -a 256 -c "$archive.sha256"
           fi
           mkdir extracted
-          tar -xzf "$archive" -C extracted
-          test "$(extracted/codex-transcribe -version)" = "codex-transcribe $RELEASE_TAG"
-          extracted/codex-transcribe -help
-          test -f extracted/scripts/install-voxtype.py
-          test -f extracted/scripts/voxtype_config.py
+          if [ "$TARGET_OS" = windows ]; then
+            powershell -NoProfile -Command "Expand-Archive -Path '$archive' -DestinationPath extracted"
+          else
+            tar -xzf "$archive" -C extracted
+            test -f extracted/scripts/install-voxtype.py
+            test -f extracted/scripts/voxtype_config.py
+          fi
+          test "$(extracted/$exe -version | tr -d '\r')" = "codex-transcribe $RELEASE_TAG"
+          extracted/$exe -help
 
   publish:
     needs: [build, smoke]
@@ -122,5 +143,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$RELEASE_TAG" dist/*.tar.gz dist/*.tar.gz.sha256 dist/SHA256SUMS \
+          gh release create "$RELEASE_TAG" dist/*.tar.gz dist/*.tar.gz.sha256 dist/*.zip dist/*.zip.sha256 dist/SHA256SUMS \
             --verify-tag --title "$RELEASE_TAG" --generate-notes
