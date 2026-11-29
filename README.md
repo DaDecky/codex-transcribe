@@ -72,7 +72,7 @@ Open `http://127.0.0.1:8378/accounts` to connect ChatGPT accounts (free or paid)
 | Credentials stored in | Your Windows profile, encrypted with DPAPI | macOS Keychain | Desktop keyring (Secret Service) |
 | Release download | `.zip` | `.tar.gz` | `.tar.gz` |
 
-Windows builds ship from the first release after this change. Docker works everywhere Docker does. Headless servers without a keyring can set `CODEX_DICTATE_CREDENTIAL_STORE=file`.
+Windows builds are available from v0.2.0. Docker works everywhere Docker does. Headless servers without a keyring can set `CODEX_DICTATE_CREDENTIAL_STORE=file`.
 
 ---
 
@@ -89,20 +89,40 @@ Open **`http://127.0.0.1:8378/accounts`**, set your dashboard password, connect 
 
 ### Option 2: Pre-built Binary
 
-Download and verify the latest release for Linux / macOS:
+Download the latest release, verify its checksum, and start it. Then open **`http://127.0.0.1:8378/accounts`** and connect your ChatGPT account.
+
+**Windows (PowerShell):**
+
+```powershell
+$version = "v0.2.0"
+$arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
+$zip = "codex-transcribe_${version}_windows_${arch}.zip"
+$base = "https://github.com/DaDecky/codex-transcribe/releases/download/$version"
+
+Invoke-WebRequest "$base/$zip" -OutFile $zip
+Invoke-WebRequest "$base/$zip.sha256" -OutFile "$zip.sha256"
+if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne (Get-Content "$zip.sha256").Split(" ")[0]) { throw "Checksum mismatch" }
+
+Expand-Archive $zip -DestinationPath codex-transcribe
+.\codex-transcribe\codex-transcribe.exe
+```
+
+**macOS / Linux:**
 
 ```sh
-version=v0.1.1
+version=v0.2.0
 platform=$(uname -s | tr '[:upper:]' '[:lower:]')
-arch=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/; s/arm64/arm64/')
+arch=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')
 archive="codex-transcribe_${version}_${platform}_${arch}.tar.gz"
+base="https://github.com/DaDecky/codex-transcribe/releases/download/${version}"
 
-curl -fLO "https://github.com/DaDecky/codex-transcribe/releases/download/${version}/${archive}"
-tar -xzf "${archive}"
-
-./codex-transcribe doctor
-./codex-transcribe -listen 127.0.0.1:8378
+curl -fLO "${base}/${archive}"
+curl -fLO "${base}/${archive}.sha256"
+(sha256sum -c "${archive}.sha256" 2>/dev/null || shasum -a 256 -c "${archive}.sha256") \
+  && tar -xzf "${archive}" && ./codex-transcribe
 ```
+
+The binaries are not code-signed yet: Windows SmartScreen may ask you to confirm, and on macOS you may need to allow the app in **System Settings → Privacy & Security**.
 
 ### Option 3: Build from Source
 
