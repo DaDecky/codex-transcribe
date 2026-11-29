@@ -9,6 +9,10 @@
 [![OpenAI Compatible](https://img.shields.io/badge/API-Whisper%20v1%20Compatible-412991?logo=openai)](#-api-usage--terminal-example)
 [![Cost](https://img.shields.io/badge/Cost-%240%20per%20minute-10b981)](#-why-codex-transcribe)
 
+![Speaking a prompt into OpenCode: the audio is transcribed by codex-transcribe in about a second and pasted into the prompt box](docs/assets/demo-opencode.gif)
+
+<sub>Real run: a synthetic voice is played into a virtual mic, [Voxtype](docs/voxtype.md) sends it to codex-transcribe, and the transcript is pasted into [OpenCode](https://opencode.ai), which has no built-in voice input. The status bar is added in post. [How this demo was made](docs/demo.md).</sub>
+
 ---
 
 ## 💸 Why Codex Transcribe?
@@ -33,14 +37,6 @@ client = OpenAI(base_url="http://127.0.0.1:8378/v1", api_key="sk-dictate-YOUR_KE
 with open("recording.wav", "rb") as f:
     print(client.audio.transcriptions.create(model="whisper-1", file=f).text)
 ```
-
----
-
-## ⚡ Live Demo: Push-to-Talk Desktop Dictation
-
-Speak anywhere on your desktop and have your speech transcribed directly into any application or terminal via [Voxtype](docs/voxtype.md):
-
-![Voxtype Push-to-Talk Voice Typing Demo](docs/assets/voxtype-demo.gif)
 
 ---
 
@@ -167,7 +163,7 @@ For Oh My Pi users, native recording is managed automatically via [omp-dictation
 - [Production VPS & Caddy Deployment](docs/production.md) — Automatic HTTPS, custom domain, and hardened reverse proxy.
 - [Docker Setup Guide](docs/docker.md) — Volumes, environment configuration, and persistence.
 - [Voxtype Integration Guide](docs/voxtype.md) — Push-to-talk setup, sound devices, and desktop insertion.
-- [Integration Demo Notes](docs/demo.md) — Details on the test audio and pipeline verification.
+- [How the demo was made](docs/demo.md) — Recording setup, what is real, and what was edited.
 
 ---
 
