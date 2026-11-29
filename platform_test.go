@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -66,7 +67,13 @@ func TestNativeCredentialStoreRoundTrip(t *testing.T) {
 	if os.Getenv("CODEX_TRANSCRIBE_NATIVE_STORE_TEST") != "1" {
 		t.Skip("set CODEX_TRANSCRIBE_NATIVE_STORE_TEST=1 to exercise the OS credential store")
 	}
+	realHome := os.Getenv("HOME")
 	isolateConfig(t)
+	if runtime.GOOS == "darwin" {
+		// The login Keychain is located through HOME; the test still uses its
+		// own throwaway account name below.
+		t.Setenv("HOME", realHome)
+	}
 	t.Setenv("CODEX_DICTATE_CREDENTIAL_STORE", "")
 	suffix := make([]byte, 6)
 	if _, err := rand.Read(suffix); err != nil {
