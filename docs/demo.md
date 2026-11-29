@@ -1,31 +1,41 @@
-# Real Voxtype integration demo
+# How the README demo was made
 
-![Voxtype records public speech, receives a transcript through codex-transcribe, and pastes it into a safe terminal field](assets/voxtype-demo.gif)
+![Speaking a prompt into OpenCode, transcribed by codex-transcribe and pasted into the prompt box](assets/demo-opencode.gif)
 
-This is a capture of an **actual integration run**, not a product mockup. The terminal is an isolated test field showing progress and receiving the real pasted text; it is not a UI bundled with codex-transcribe.
+The demo shows push-to-talk dictation into [OpenCode](https://opencode.ai), a coding agent with no built-in voice input. Every transcription in it is a **real run** through codex-transcribe. This page lists what is real and what was edited.
 
-## What was exercised
+## What is real
 
-1. A version-injected Linux x86-64 binary built with Go 1.27.1, extracted from a locally built v0.1.0 release-format archive, served transcription on a local test port. The GIF records that original run; the recommended download is now v0.1.1 because the GitHub-built v0.1.0 assets used a different Go runtime and failed authenticated first-use verification.
-2. Voxtype 1.1.0 recorded a public JFK speech sample through a dedicated virtual PipeWire/ALSA input. No microphone or unrelated desktop audio was recorded.
-3. Voxtype uploaded its captured WAV to the proxy, which used the existing Codex ChatGPT login to request transcription.
-4. Voxtype's built-in paste output inserted the real recognized transcript into the test field with Ctrl+Shift+V. Automatic submission was disabled.
-5. The inserted text was compared with the actual clipboard result and matched.
+1. A sentence was synthesized with [Piper](https://github.com/rhasspy/piper) (voice `en_US-ryan-high`) and played into a virtual PipeWire microphone. No real microphone or desktop audio was recorded.
+2. A separate Voxtype 1.3.1 daemon recorded that microphone and sent the WAV to a local codex-transcribe server, which transcribed it through a ChatGPT account. The latency shown (about 1 s) is the value Voxtype logged for that request.
+3. Voxtype pasted the transcript into OpenCode 2.4.2 with Ctrl+Shift+V, the same clipboard-paste path a normal Voxtype setup uses. The prompt was not submitted.
+4. The screen was captured with `grim`, frame by frame.
 
-The observed transcript was:
+Spoken input:
 
-> And so, my fellow Americans, ask not what your country can do for you; ask what you can do for your country.
+> Add rate limiting to the notes API. Sixty requests per minute per API key, return a Retry-After header, and write tests for it.
 
-The input sample came from [OpenAI Whisper's public test fixture](https://github.com/openai/whisper/blob/main/tests/jfk.flac). The GIF has no audio and uses sampled screen frames; it is intended to show the workflow, not benchmark latency. Only the isolated terminal region was captured.
+Pasted transcript:
+
+> Add rate limiting to the notes API, 60 requests per minute per API key, return a retry-after header, and write tests for it.
+
+## What was edited
+
+- The status bar at the bottom (Listening, Transcribing, Transcribed in …) was drawn afterwards from the real audio waveform and the real event timestamps, because a GIF has no sound.
+- Idle time before and after the dictation was trimmed. Nothing between speaking and pasting was cut or sped up.
+
+## Recording setup
+
+- Everything ran in a nested, headless Hyprland session so nothing was typed into a real desktop.
+- OpenCode ran with an empty, isolated config and a throwaway demo repository (`~/notes-api`), so no accounts, models, or history are visible. "Big Pickle" is OpenCode's default free model.
+
+## Notes
+
+- OpenCode collapses pastes longer than 150 characters (or 3+ lines) into a `[Pasted ~N lines]` placeholder. The full text is still sent; it just isn't shown in the prompt box.
+- Voxtype owns recording and pasting; codex-transcribe only provides the transcription HTTP endpoint.
+- The ChatGPT endpoint is private and unofficial. Audio is uploaded to OpenAI; access, retention, and availability are controlled upstream.
+- One recording is not evidence of recognition quality across voices, microphones, languages, or audio formats.
 
 ## Try it yourself
 
-Follow the [release download and first request](../README.md#-quick-start), then the [verified Voxtype recipe](voxtype.md). Use an audio file or spoken sentence that you consent to uploading. For public sample testing, download the linked fixture and convert it to 16 kHz mono PCM16 WAV with ffmpeg before using `voxtype transcribe`.
-
-## Boundaries
-
-- Voxtype owns recording and desktop insertion; codex-transcribe owns the transcription HTTP endpoint.
-- The ChatGPT endpoint is private and unofficial. Audio is uploaded to OpenAI; access, retention, and availability are controlled upstream.
-- The demonstrated desktop environment is Linux x86-64 with Hyprland/Wayland and PipeWire. This is not evidence that insertion works on every app or compositor.
-- No custom review UI, client-facing streaming, or auto-submit feature is provided by the proxy.
-- The demo does not establish recognition quality across microphones, languages, or audio formats. Direct Ogg/Opus remains an [open investigation](https://github.com/DaDecky/codex-transcribe/issues/1).
+Follow the [Quick Start](../README.md#-quick-start), then the [Voxtype guide](voxtype.md).
