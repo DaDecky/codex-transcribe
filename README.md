@@ -170,7 +170,7 @@ curl http://127.0.0.1:8378/v1/audio/transcriptions \
 }
 ```
 
-*Pass `-F "response_format=text"` for plain text output.*
+*Pass `-F "response_format=text"` for plain text output.* `GET /v1/models` returns available OpenAI model IDs for client setup and connection checks.
 
 ---
 
@@ -200,6 +200,7 @@ For Oh My Pi users, native recording is managed automatically via [omp-dictation
 | `-auth-file` | `~/.codex/auth.json` | Explicit path for legacy Codex auth file |
 | `-timeout` | `90s` | Upstream transcription timeout |
 | `-max-upload-mib` | `25` | Maximum multipart request size (1–1024 MiB) |
+| `-compat-mode` / `CODEX_TRANSCRIBE_COMPAT_MODE` | `false` | Optional OpenAI client compatibility mode: ignores `prompt`, `temperature`, and `timestamp_granularities[]` (reported via `X-Codex-Transcribe-Ignored-Params`), aliases `gpt-4o-transcribe` / `gpt-4o-mini-transcribe`, and accepts `verbose_json` |
 
 ---
 

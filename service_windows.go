@@ -61,9 +61,19 @@ func utf16Ptr(s string) *uint16 {
 	return p
 }
 
-func runCommandLine(l serviceLayout, listen string) string {
+func compatModeFlag(compatMode bool) string {
+	if compatMode {
+		return "-compat-mode=true"
+	}
+	return "-compat-mode=false"
+}
+
+func runCommandLine(l serviceLayout, listen string, compatMode bool) string {
 	return strings.Join([]string{
-		syscall.EscapeArg(l.Runner), "-listen", syscall.EscapeArg(listen), "-log-file", syscall.EscapeArg(l.LogFile),
+		syscall.EscapeArg(l.Runner),
+		"-listen", syscall.EscapeArg(listen),
+		compatModeFlag(compatMode),
+		"-log-file", syscall.EscapeArg(l.LogFile),
 	}, " ")
 }
 
@@ -123,11 +133,11 @@ func platformServiceInstalled(l serviceLayout) bool {
 	return ok && strings.Contains(strings.ToLower(value), strings.ToLower(l.Runner))
 }
 
-func platformServiceInstall(l serviceLayout, listen string) error {
-	if err := setRunValue(runCommandLine(l, listen)); err != nil {
+func platformServiceInstall(l serviceLayout, listen string, compatMode bool) error {
+	if err := setRunValue(runCommandLine(l, listen, compatMode)); err != nil {
 		return errors.New("cannot register the login entry in the Windows registry: " + err.Error())
 	}
-	return startRunner(l, listen)
+	return startRunner(l, listen, compatMode)
 }
 
 func platformServiceUninstall(l serviceLayout) error {
@@ -135,9 +145,10 @@ func platformServiceUninstall(l serviceLayout) error {
 	return deleteRunValue()
 }
 
-func startRunner(l serviceLayout, listen string) error {
+func startRunner(l serviceLayout, listen string, compatMode bool) error {
 	const detachedProcess, createNewProcessGroup = 0x00000008, 0x00000200
-	cmd := exec.Command(l.Runner, "-listen", listen, "-log-file", l.LogFile)
+	args := []string{"-listen", listen, compatModeFlag(compatMode), "-log-file", l.LogFile}
+	cmd := exec.Command(l.Runner, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | createNewProcessGroup, HideWindow: true}
 	if err := cmd.Start(); err != nil {
 		return err
@@ -150,7 +161,7 @@ func platformServiceStart(l serviceLayout) error {
 	if err != nil {
 		return err
 	}
-	return startRunner(l, state.Listen)
+	return startRunner(l, state.Listen, state.CompatMode)
 }
 
 func platformServiceStop(serviceLayout) error {

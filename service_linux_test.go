@@ -12,13 +12,17 @@ import (
 
 func TestSystemdUnitQuoting(t *testing.T) {
 	l := serviceLayout{Runner: `/home/a b/100%/"x"/codex-transcribe`}
-	unit := systemdUnit(l, "127.0.0.1:8378")
+	unit := systemdUnit(l, "127.0.0.1:8378", false)
 	if !strings.HasPrefix(unit, serviceMarker) {
 		t.Fatal("unit lacks ownership marker")
 	}
-	want := `ExecStart="/home/a b/100%%/\"x\"/codex-transcribe" -listen "127.0.0.1:8378"`
-	if !strings.Contains(unit, want) {
-		t.Fatalf("ExecStart not quoted:\n%s", unit)
+	wantPrefix := `ExecStart="/home/a b/100%%/\"x\"/codex-transcribe" -listen "127.0.0.1:8378"`
+	if !strings.Contains(unit, wantPrefix+" -compat-mode=false") {
+		t.Fatalf("ExecStart not quoted or missing -compat-mode=false:\n%s", unit)
+	}
+	unitCompat := systemdUnit(l, "127.0.0.1:8378", true)
+	if !strings.Contains(unitCompat, wantPrefix+" -compat-mode=true") {
+		t.Fatalf("compat flag missing from unit:\n%s", unitCompat)
 	}
 }
 
