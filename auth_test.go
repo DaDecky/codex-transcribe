@@ -445,3 +445,230 @@ func TestAccountDefaultEmailLabel(t *testing.T) {
 		t.Fatalf("expected account 1 custom label to be preserved, got %q", store.Accounts[1].Label)
 	}
 }
+
+func TestEnableDisableAccountAPI(t *testing.T) {
+	isolateConfig(t)
+	store := fakeAccounts(t, accountStore{Active: "one", Accounts: []account{
+		{ID: "one", Label: "First", Session: session{AccessToken: "t1", RefreshToken: "r1", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
+		{ID: "two", Label: "Second", LastError: "earlier error", Session: session{AccessToken: "t2", RefreshToken: "r2", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
+		{ID: "three", Label: "Third", Session: session{AccessToken: "t3", RefreshToken: "r3", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
+	}})
+
+	post := func(body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		accountAPI(w, httptest.NewRequest("POST", "/accounts/api", strings.NewReader(body)))
+		return w
+	}
+
+	// Disabling active account promotes the next healthy enabled account ("three").
+	if w := post(`{"action":"disable","id":"one"}`); w.Code != 200 {
+		t.Fatalf("disable one failed: %d %s", w.Code, w.Body.String())
+	}
+	if !store.Accounts[0].Disabled || store.Active != "three" {
+		t.Fatalf("expected one disabled and three active, got disabled=%v active=%q", store.Accounts[0].Disabled, store.Active)
+	}
+
+	// GET /accounts/api reports Disabled status and flags accurately.
+	w := httptest.NewRecorder()
+	accountAPI(w, httptest.NewRequest("GET", "/accounts/api", nil))
+	if w.Code != 200 {
+		t.Fatalf("GET failed: %d", w.Code)
+	}
+	var list struct {
+		Accounts []struct {
+			ID       string `json:"id"`
+			Active   bool   `json:"active"`
+			Disabled bool   `json:"disabled"`
+			Status   string `json:"status"`
+		} `json:"accounts"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	if !list.Accounts[0].Disabled || list.Accounts[0].Active || list.Accounts[0].Status != "Disabled" {
+		t.Fatalf("unexpected disabled account payload: %+v", list.Accounts[0])
+	}
+	if list.Accounts[2].Disabled || !list.Accounts[2].Active {
+		t.Fatalf("unexpected active account payload: %+v", list.Accounts[2])
+	}
+
+	// Activating a disabled account must fail.
+	if w := post(`{"action":"activate","id":"one"}`); w.Code != 400 {
+		t.Fatalf("expected activating disabled account to fail, got %d", w.Code)
+	}
+	if store.Active != "three" {
+		t.Fatalf("active changed after rejected activate: %q", store.Active)
+	}
+
+	// Disabling remaining accounts clears Active.
+	if w := post(`{"action":"disable","id":"three"}`); w.Code != 200 {
+		t.Fatalf("disable three failed: %d", w.Code)
+	}
+	if store.Active != "two" {
+		t.Fatalf("expected fallback to only remaining enabled account two, got %q", store.Active)
+	}
+	if w := post(`{"action":"disable","id":"two"}`); w.Code != 200 {
+		t.Fatalf("disable two failed: %d", w.Code)
+	}
+	if store.Active != "" {
+		t.Fatalf("expected empty Active when all accounts disabled, got %q", store.Active)
+	}
+
+	// Enabling an account when none are active makes it active.
+	if w := post(`{"action":"enable","id":"one"}`); w.Code != 200 {
+		t.Fatalf("enable one failed: %d", w.Code)
+	}
+	if store.Accounts[0].Disabled || store.Active != "one" {
+		t.Fatalf("expected one enabled and active, got disabled=%v active=%q", store.Accounts[0].Disabled, store.Active)
+	}
+
+	// Enabling another account keeps the existing active account active.
+	if w := post(`{"action":"enable","id":"three"}`); w.Code != 200 {
+		t.Fatalf("enable three failed: %d", w.Code)
+	}
+	if store.Accounts[2].Disabled || store.Active != "one" {
+		t.Fatalf("expected three enabled and one still active, got disabled=%v active=%q", store.Accounts[2].Disabled, store.Active)
+	}
+
+	// Unknown ID returns 400.
+	if w := post(`{"action":"disable","id":"missing"}`); w.Code != 400 {
+		t.Fatalf("expected 400 for missing account disable, got %d", w.Code)
+	}
+	if w := post(`{"action":"enable","id":"missing"}`); w.Code != 400 {
+		t.Fatalf("expected 400 for missing account enable, got %d", w.Code)
+	}
+}
+
+func TestDisabledAccountSkippedDuringTranscriptionAndFallback(t *testing.T) {
+	isolateConfig(t)
+	store := fakeAccounts(t, accountStore{Active: "first", Accounts: []account{
+		{ID: "first", Session: session{AccessToken: "first-token", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
+		{ID: "second", Disabled: true, Session: session{AccessToken: "second-token", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
+		{ID: "third", Session: session{AccessToken: "third-token", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
+	}})
+	disabledCalled := false
+	p := testProxy(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.Header.Get("Authorization") {
+		case "Bearer first-token":
+			w.WriteHeader(http.StatusUnauthorized)
+		case "Bearer second-token":
+			disabledCalled = true
+			w.Header().Set("Content-Type", "application/json")
+			w.Write([]byte(`{"text":"should-not-happen"}`))
+		case "Bearer third-token":
+			w.Header().Set("Content-Type", "application/json")
+			w.Write([]byte(`{"text":"from-third"}`))
+		default:
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	})
+	p.standalone = true
+	resp := serve(p, uploadRequest(t, nil, []byte("audio")))
+	if resp.Code != 200 || !strings.Contains(resp.Body.String(), "from-third") {
+		t.Fatalf("unexpected response: %d %s", resp.Code, resp.Body.String())
+	}
+	if disabledCalled {
+		t.Fatal("disabled account was called during fallback")
+	}
+	if store.Active != "third" {
+		t.Fatalf("expected active to switch to third, got %q", store.Active)
+	}
+
+	// Disable all accounts: transcription and loadAuth must reject cleanly without calling upstream.
+	for i := range store.Accounts {
+		store.Accounts[i].Disabled = true
+	}
+	store.Active = ""
+	upstreamCalled := false
+	pAllDisabled := testProxy(t, func(w http.ResponseWriter, r *http.Request) {
+		upstreamCalled = true
+		w.WriteHeader(200)
+	})
+	pAllDisabled.standalone = true
+	resp = serve(pAllDisabled, uploadRequest(t, nil, []byte("audio")))
+	assertError(t, resp, http.StatusServiceUnavailable, "dictate_auth_unavailable")
+	if !strings.Contains(resp.Body.String(), "All ChatGPT accounts are disabled") {
+		t.Fatalf("expected disabled message, got %s", resp.Body.String())
+	}
+	if upstreamCalled {
+		t.Fatal("upstream called when all accounts were disabled")
+	}
+	if _, _, err := loadAuth(); !errors.Is(err, errAllAccountsDisabled) {
+		t.Fatalf("expected errAllAccountsDisabled from loadAuth, got %v", err)
+	}
+}
+
+func TestTestAllSkipsDisabledAccounts(t *testing.T) {
+	isolateConfig(t)
+	store := fakeAccounts(t, accountStore{Active: "one", Accounts: []account{
+		{ID: "one", Label: "Enabled", Session: session{AccessToken: "enabled-token", RefreshToken: "ref", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
+		{ID: "two", Label: "Disabled", Disabled: true, Session: session{AccessToken: "disabled-token", RefreshToken: "ref", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
+	}})
+	disabledTested := false
+	p := testProxy(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") == "Bearer disabled-token" {
+			disabledTested = true
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"text":""}`))
+	})
+	p.standalone = true
+
+	// test-all skips disabled accounts.
+	w := httptest.NewRecorder()
+	p.accountAPI(w, httptest.NewRequest("POST", "/accounts/api", strings.NewReader(`{"action":"test-all"}`)))
+	if w.Code != 200 {
+		t.Fatalf("test-all failed: %d %s", w.Code, w.Body.String())
+	}
+	if disabledTested {
+		t.Fatal("test-all should not test disabled accounts")
+	}
+	var allRes struct {
+		Summary struct {
+			Total   int `json:"total"`
+			Passed  int `json:"passed"`
+			Failed  int `json:"failed"`
+			Skipped int `json:"skipped"`
+		} `json:"summary"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &allRes); err != nil {
+		t.Fatal(err)
+	}
+	if allRes.Summary.Total != 1 || allRes.Summary.Passed != 1 || allRes.Summary.Failed != 0 || allRes.Summary.Skipped != 1 {
+		t.Fatalf("unexpected summary: %+v", allRes.Summary)
+	}
+
+	// Single test on a disabled account still runs and keeps it disabled.
+	w = httptest.NewRecorder()
+	p.accountAPI(w, httptest.NewRequest("POST", "/accounts/api", strings.NewReader(`{"action":"test","id":"two"}`)))
+	if w.Code != 200 || !disabledTested {
+		t.Fatalf("single test on disabled account failed: code=%d tested=%v", w.Code, disabledTested)
+	}
+	if !store.Accounts[1].Disabled {
+		t.Fatal("testing a disabled account should not re-enable it")
+	}
+}
+
+func TestRemoveActiveAccountSkipsDisabledAndReconnectReenables(t *testing.T) {
+	isolateConfig(t)
+	store := fakeAccounts(t, accountStore{Active: "one", Accounts: []account{
+		{ID: "one", Session: session{AccountID: "acc-1", AccessToken: "t1", RefreshToken: "r1", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
+		{ID: "two", Disabled: true, Session: session{AccountID: "acc-2", AccessToken: "t2", RefreshToken: "r2", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
+		{ID: "three", Session: session{AccountID: "acc-3", AccessToken: "t3", RefreshToken: "r3", ExpiresAt: time.Now().Add(time.Hour).Unix()}},
+	}})
+
+	if err := removeAccount(*store, "one"); err != nil {
+		t.Fatal(err)
+	}
+	if store.Active != "three" {
+		t.Fatalf("expected active to skip disabled two and pick three, got %q", store.Active)
+	}
+
+	// Reconnecting disabled acc-2 re-enables it and makes it active.
+	if err := addAccount(session{AccountID: "acc-2", AccessToken: "t2-new", RefreshToken: "r2-new", ExpiresAt: time.Now().Add(time.Hour).Unix()}); err != nil {
+		t.Fatal(err)
+	}
+	if store.Accounts[0].Disabled || store.Active != "two" {
+		t.Fatalf("expected reconnected account two to be enabled and active, got disabled=%v active=%q", store.Accounts[0].Disabled, store.Active)
+	}
+}

@@ -23,6 +23,30 @@ const browserUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleW
 
 const maxUpstreamResponse = 1 << 20
 
+// newUpstreamTransport avoids reusing stale TCP/HTTP2 sockets across laptop
+// sleep or Wi-Fi/IP changes and detects half-open connections quickly instead
+// of hanging until the full request timeout.
+func newUpstreamTransport() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.DialContext = (&net.Dialer{
+		Timeout: 15 * time.Second,
+		KeepAliveConfig: net.KeepAliveConfig{
+			Enable:   true,
+			Idle:     15 * time.Second,
+			Interval: 5 * time.Second,
+			Count:    3,
+		},
+	}).DialContext
+	t.TLSHandshakeTimeout = 15 * time.Second
+	t.DisableKeepAlives = true
+	t.HTTP2 = &http.HTTP2Config{
+		SendPingTimeout:  15 * time.Second,
+		PingTimeout:      5 * time.Second,
+		WriteByteTimeout: 15 * time.Second,
+	}
+	return t
+}
+
 type credentials struct {
 	Tokens struct {
 		AccessToken string `json:"access_token"`
@@ -163,6 +187,9 @@ func (p *proxy) recognize(ctx context.Context, openAudio func() (io.ReadCloser, 
 
 	candidates, err := readCandidates()
 	if err != nil {
+		if errors.Is(err, errAllAccountsDisabled) {
+			return "", failure(http.StatusServiceUnavailable, "dictate_auth_unavailable", "authentication_error", "All ChatGPT accounts are disabled. Open /accounts to enable one.")
+		}
 		return "", failure(http.StatusServiceUnavailable, "dictate_auth_unavailable", "authentication_error", "Cannot load or renew Dictate credentials. Open /accounts and check your desktop keyring or sign in again.")
 	}
 

@@ -25,6 +25,7 @@ type proxy struct {
 	apiKey      string
 	maxUpload   int64
 	upstreamURL string
+	streamURL   string
 	userAgent   string
 	client      *http.Client
 }
@@ -54,6 +55,7 @@ func (p *proxy) handler() http.Handler {
 	mux := http.NewServeMux()
 	registerDashboard(mux)
 	mux.HandleFunc("/accounts/keys", dashboardGuard(requireDashboardAuth(keyAPI)))
+	mux.HandleFunc("GET /accounts/transcriptions/live", dashboardGuard(requireDashboardAuth(p.liveTranscription)))
 	mux.HandleFunc("/accounts/transcriptions", dashboardGuard(requireDashboardAuth(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			w.WriteHeader(405)

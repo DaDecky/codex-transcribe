@@ -63,7 +63,11 @@ func runKeyringDoctor(listen, apiKey string, output io.Writer) error {
 	_, err = readSession()
 	unlock()
 	if err != nil {
-		fmt.Fprintln(output, "FAIL auth: no accessible active account; open /accounts and sign in.")
+		if errors.Is(err, errAllAccountsDisabled) {
+			fmt.Fprintln(output, "FAIL auth: all saved accounts are disabled; open /accounts to enable one.")
+		} else {
+			fmt.Fprintln(output, "FAIL auth: no accessible active account; open /accounts and sign in.")
+		}
 		return errors.New("doctor found failing checks")
 	}
 	fmt.Fprintln(output, "PASS auth: active session present. Login validity is not checked offline.")

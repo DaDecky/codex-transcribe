@@ -1,5 +1,7 @@
 **
 !go.mod
+!go.sum
 !*.go
 !accounts.html
+!live-audio.js
 !LICENSE

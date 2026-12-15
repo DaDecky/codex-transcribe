@@ -28,9 +28,16 @@ const dictateClientID = "app_EMoamEEZ73f0CkXaXp7hrann"
 const dictateRedirect = "http://127.0.0.1:1455/auth/callback"
 
 var oauthTokenURL = "https://auth.openai.com/oauth/token"
-var oauthHTTP = &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+var oauthHTTP = &http.Client{
+	Timeout:   30 * time.Second,
+	Transport: newUpstreamTransport(),
+	CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	},
+}
 var sessionMu sync.Mutex
 var errNoSession = errors.New("no Dictate keyring session")
+var errAllAccountsDisabled = errors.New("all Dictate accounts are disabled; open /accounts to enable one")
 
 // credentialAccount names the native keyring item; tests override it.
 var credentialAccount = "chatgpt"
@@ -58,6 +65,7 @@ type account struct {
 	ID           string  `json:"id"`
 	Label        string  `json:"label"`
 	Session      session `json:"session"`
+	Disabled     bool    `json:"disabled,omitempty"`
 	LastError    string  `json:"last_error,omitempty"`
 	LastErrorAt  int64   `json:"last_error_at,omitempty"`
 	LastTestedAt int64   `json:"last_tested_at,omitempty"`
@@ -152,15 +160,50 @@ var saveAccounts = func(a accountStore) error {
 	_, err = keyring("store", b)
 	return err
 }
+func firstEnabledAccountID(accounts []account) string {
+	fallback := ""
+	for _, acc := range accounts {
+		if acc.Disabled {
+			continue
+		}
+		if acc.LastError == "" {
+			return acc.ID
+		}
+		if fallback == "" {
+			fallback = acc.ID
+		}
+	}
+	return fallback
+}
+
+func hasEnabledActive(a accountStore) bool {
+	if a.Active == "" {
+		return false
+	}
+	for _, acc := range a.Accounts {
+		if acc.ID == a.Active && !acc.Disabled {
+			return true
+		}
+	}
+	return false
+}
+
 var readSession = func() (session, error) {
 	a, err := readAccounts()
 	if err != nil {
 		return session{}, err
 	}
+	hasEnabled := false
 	for _, v := range a.Accounts {
-		if v.ID == a.Active {
-			return v.Session, nil
+		if !v.Disabled {
+			hasEnabled = true
+			if v.ID == a.Active {
+				return v.Session, nil
+			}
 		}
+	}
+	if len(a.Accounts) > 0 && !hasEnabled {
+		return session{}, errAllAccountsDisabled
 	}
 	return session{}, errors.New("no active Dictate account; open /accounts to sign in")
 }
@@ -197,12 +240,15 @@ var readCandidates = func() ([]account, error) {
 	var activeAcc *account
 
 	for i := range a.Accounts {
-		if a.Accounts[i].ID == a.Active {
+		if !a.Accounts[i].Disabled && a.Accounts[i].ID == a.Active {
 			activeAcc = &a.Accounts[i]
 		}
 	}
 
 	for _, acc := range a.Accounts {
+		if acc.Disabled {
+			continue
+		}
 		if acc.LastError != "" {
 			failed = append(failed, acc)
 		} else if activeAcc == nil || acc.ID != activeAcc.ID {
@@ -216,6 +262,9 @@ var readCandidates = func() ([]account, error) {
 	}
 	candidates = append(candidates, healthy...)
 	candidates = append(candidates, failed...)
+	if len(candidates) == 0 {
+		return nil, errAllAccountsDisabled
+	}
 	return candidates, nil
 }
 
@@ -271,6 +320,9 @@ func setActiveAccount(id string) error {
 	}
 	for _, v := range a.Accounts {
 		if v.ID == id {
+			if v.Disabled {
+				return errors.New("Enable the account before making it active")
+			}
 			a.Active = id
 			return saveAccounts(a)
 		}
@@ -361,6 +413,7 @@ func addAccount(s session) error {
 	for i := range a.Accounts {
 		if s.AccountID != "" && a.Accounts[i].Session.AccountID == s.AccountID {
 			a.Accounts[i].Session = s
+			a.Accounts[i].Disabled = false
 			a.Accounts[i].LastError = ""
 			a.Accounts[i].LastErrorAt = 0
 			if (a.Accounts[i].Label == "" || strings.HasPrefix(a.Accounts[i].Label, "ChatGPT account ")) && email != "" {

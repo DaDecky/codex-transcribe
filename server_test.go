@@ -305,3 +305,30 @@ func TestNonLoopbackListenerRequiresAuthentication(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestUpstreamTransportDisablesKeepAlivesAndSetsHTTP2HealthChecks(t *testing.T) {
+	tr := newUpstreamTransport()
+	if !tr.DisableKeepAlives {
+		t.Fatal("expected DisableKeepAlives to prevent stale pooled connections across network changes")
+	}
+	if tr.HTTP2 == nil || tr.HTTP2.SendPingTimeout <= 0 || tr.HTTP2.PingTimeout <= 0 || tr.HTTP2.WriteByteTimeout <= 0 {
+		t.Fatalf("expected HTTP/2 liveness timeouts to be configured, got %+v", tr.HTTP2)
+	}
+	client := &http.Client{Transport: tr, Timeout: 5 * time.Second}
+	var addrs []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		addrs = append(addrs, r.RemoteAddr)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	for i := 0; i < 2; i++ {
+		resp, err := client.Get(srv.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+	}
+	if len(addrs) != 2 || addrs[0] == addrs[1] {
+		t.Fatalf("expected fresh TCP connections per request, got %v", addrs)
+	}
+}

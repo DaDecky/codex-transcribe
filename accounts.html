@@ -123,11 +123,12 @@ section { margin-top: 32px; }
 .thead { height: 34px; border-bottom: 1px solid var(--line); }
 .tr { min-height: 56px; padding-top: 10px; padding-bottom: 10px; }
 .tr + .tr { border-top: 1px solid var(--line); }
-.accounts .thead, .accounts .tr { grid-template-columns: minmax(0, 1fr) 130px 80px 100px 250px; }
+.accounts .thead, .accounts .tr { grid-template-columns: minmax(0, 1fr) 125px 72px 84px 324px; }
 .keys .thead, .keys .tr { grid-template-columns: minmax(0, 1fr) 90px 70px; }
 .cell-main { min-width: 0; }
 .acct-name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
 .acct-name b { font-weight: 550; overflow: hidden; text-overflow: ellipsis; }
+.tr.disabled .acct-name b, .tr.disabled .state, .tr.disabled .num { color: var(--text-3); }
 .tag { font: 600 10px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 4px 6px; border-radius: 4px; border: 1px solid var(--line-2); color: var(--text-2); flex-shrink: 0; }
 .acct-err { font-size: 12px; color: var(--bad); margin-top: 3px; overflow-wrap: anywhere; }
 .state { display: flex; align-items: center; gap: 7px; font-size: 13px; }
@@ -174,22 +175,30 @@ input[readonly] { font-family: var(--mono); font-size: 12px; background: var(--s
 .play { padding: 14px; }
 .play-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: #dc2626; display: inline-block; }
-#record.recording { border-color: #dc2626; color: #dc2626; }
-#record.recording .rec-dot { border-radius: 2px; }
+.play-row button.recording, .play-row button.recording:hover { border-color: #dc2626; color: #dc2626; background: var(--surface); }
+.play-row button.recording .rec-dot { border-radius: 2px; }
 .meter { flex: 1; min-width: 120px; height: 6px; background: var(--sunken); border-radius: 3px; overflow: hidden; border: 1px solid var(--line); }
 .meter i { display: block; height: 100%; width: 0; background: var(--text-2); transition: width .08s linear; }
+.live-waveform { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 160px; }
+.live-waveform .meter { min-width: 36px; }
+button.live-waveform:disabled { opacity: 1; cursor: default; border-color: transparent; }
+.dictation-settings { margin-top: 12px; color: var(--text-2); font-size: 13px; }
+.dictation-settings summary { cursor: pointer; width: fit-content; }
+.dictation-options { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 8px; }
+.dictation-options label { display: grid; gap: 4px; }
+.dictation-options select { padding: 6px 8px; border: 1px solid var(--line-2); border-radius: 6px; color: var(--text); background: var(--surface); font: inherit; }
 .test-status { font: 12px var(--mono); color: var(--text-3); margin-top: 10px; overflow-wrap: anywhere; }
 .test-status.ok { color: var(--ok); }
 .test-status.error { color: var(--bad); }
 audio { width: 100%; height: 36px; margin-top: 12px; }
-.result { margin-top: 12px; padding: 12px 14px; background: var(--sunken); border-radius: 6px; min-height: 64px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.6; }
-.result.placeholder { color: var(--text-3); font-size: 13px; }
+.result { display: block; width: 100%; margin-top: 12px; padding: 12px 14px; color: var(--text); background: var(--sunken); border: 1px solid var(--line); border-radius: 6px; min-height: 96px; resize: vertical; font: 15px/1.6 var(--sans); }
+.live-text { margin-top: 8px; color: var(--text-2); max-height: 10rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-3); }
 footer a { color: var(--text-2); text-decoration: none; }
 footer a:hover { text-decoration: underline; }
 
-@media (max-width: 860px) {
+@media (max-width: 920px) {
   .grid-2 { grid-template-columns: 1fr; gap: 0; }
   .accounts .thead { display: none; }
   .accounts .tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; row-gap: 4px; }
@@ -267,7 +276,7 @@ footer a:hover { text-decoration: underline; }
 <section aria-label="Saved accounts">
   <div class="section-head">
     <h2>ChatGPT accounts<span class="n" id="account-count"></span></h2>
-    <p>Requests use the active account. If it fails, the next account takes over.</p>
+    <p>Requests use the active account. If it fails, the next enabled account takes over.</p>
   </div>
   <div class="box accounts">
     <div class="thead"><span class="label">Account</span><span class="label">Status</span><span class="label">Latency</span><span class="label">Tested</span><span></span></div>
@@ -316,13 +325,34 @@ footer a:hover { text-decoration: underline; }
   <div class="section-head"><h2>Try it</h2><p id="test-account">Connect an account first.</p></div>
   <div class="box play">
     <div class="play-row">
-      <button id="record" disabled type="button"><span class="rec-dot"></span><span id="record-label">Record</span></button>
-      <div class="meter" aria-hidden="true"><i id="meter"></i></div>
-      <button class="ink" id="test" disabled type="button">Transcribe</button>
+      <button class="ink" id="dictate" disabled type="button"><span class="rec-dot" aria-hidden="true"></span><span id="dictate-label">Dictate</span></button>
+      <button id="live-waveform" class="live-waveform" type="button" aria-label="Live transcript" aria-controls="live-text" aria-expanded="false" hidden disabled>
+        <span class="meter" aria-hidden="true"><i id="meter"></i></span><span id="live-waveform-label" hidden>Show live text</span>
+      </button>
+      <button id="test" disabled hidden type="button">Transcribe</button>
     </div>
-    <div class="test-status" id="test-status" role="status" aria-live="polite">The microphone turns on only while recording. Up to 60 seconds.</div>
+    <div class="test-status" id="test-status" role="status">Audio streams while you record. Up to 60 seconds.</div>
     <audio id="playback" controls preload="metadata" hidden></audio>
-    <div class="result placeholder" id="result" aria-live="polite">The transcript shows up here.</div>
+    <textarea class="result" id="result" aria-label="Transcript draft" placeholder="Type here or dictate a draft." rows="3"></textarea>
+    <div class="live-text" id="live-text" role="status" hidden></div>
+    <details class="dictation-settings">
+      <summary>Dictation settings</summary>
+      <div class="dictation-options">
+        <label>Show transcript
+          <select id="show-transcript">
+            <option value="auto">Automatic</option>
+            <option value="always">Always</option>
+            <option value="stop">After Stop</option>
+          </select>
+        </label>
+        <label>Send audio
+          <select id="send-audio">
+            <option value="stream">While recording</option>
+            <option value="review">After review</option>
+          </select>
+        </label>
+      </div>
+    </details>
   </div>
 </section>
 
@@ -334,57 +364,63 @@ footer a:hover { text-decoration: underline; }
 <script>
 const el=id=>document.getElementById(id);
 const list=el("list"),status=el("status"),add=el("add"),testAllBtn=el("test-all"),loginPanel=el("login"),callbackInput=el("callback"),linkInput=el("login-link");
-let busy=false,lastMessage="",loginURL="",loginID="",activeAccount=null;
+let busy=false,lastMessage="",loginURL="",loginID="",activeAccount=null,accountCount=0;
 function message(text,error=false){status.textContent=text;status.classList.toggle("error",error)}
 async function request(data){const response=await fetch("/accounts/api",data?{method:"POST",headers:{"Content-Type":"application/json","X-Dictate-Request":"1"},body:JSON.stringify(data)}:{});if(response.status===401){location.replace("/accounts");throw Error("Dashboard locked")}const body=await response.json();if(!response.ok)throw Error(body.error||"Request failed");return body}
 function button(text,action,cls="text-btn"){const b=document.createElement("button");b.type="button";b.textContent=text;b.className=cls;b.onclick=action;return b}
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function ago(unix){if(!unix)return"never";const s=Math.max(0,Math.floor(Date.now()/1000-unix));if(s<60)return"just now";if(s<3600)return Math.floor(s/60)+"m ago";if(s<86400)return Math.floor(s/3600)+"h ago";return Math.floor(s/86400)+"d ago"}
-async function mutate(data){busy=true;try{await request(data);message("Saved.");await refresh()}catch(e){message(e.message,true)}finally{busy=false}}
+async function mutate(data,done="Saved."){busy=true;try{await request(data);message(done);await refresh()}catch(e){message(e.message,true)}finally{busy=false}}
 function accountState(a){
+ if(a.disabled)return["Disabled",""];
  if(a.last_error)return["Failing","bad"];
  if(a.status==="Ready")return["Healthy","ok"];
  return[a.status,"warn"];
 }
 
 function updateOverview(accounts){
- const healthy=accounts.filter(a=>accountState(a)[1]==="ok");
- el("stat-accounts").textContent=accounts.length;
- el("stat-healthy").innerHTML=accounts.length?healthy.length+"<small> / "+accounts.length+"</small>":"–";
- const lat=accounts.filter(a=>a.latency_ms>0).map(a=>a.latency_ms);
+ const enabled=accounts.filter(a=>!a.disabled);
+ const healthy=enabled.filter(a=>accountState(a)[1]==="ok");
+ el("stat-accounts").innerHTML=accounts.length&&enabled.length<accounts.length?enabled.length+"<small> / "+accounts.length+" enabled</small>":String(accounts.length);
+ el("stat-healthy").innerHTML=enabled.length?healthy.length+"<small> / "+enabled.length+"</small>":"–";
+ const lat=enabled.filter(a=>a.latency_ms>0).map(a=>a.latency_ms);
  el("stat-latency").innerHTML=lat.length?Math.round(lat.reduce((x,y)=>x+y,0)/lat.length)+"<small> ms</small>":"–";
  el("account-count").textContent=accounts.length?accounts.length:"";
- const active=accounts.find(a=>a.active),dot=el("health-dot"),text=el("health-text");
- if(!active){dot.className="dot";text.textContent="No account connected"}
+ const active=accounts.find(a=>a.active&&!a.disabled),dot=el("health-dot"),text=el("health-text");
+ if(!accounts.length){dot.className="dot";text.textContent="No account connected"}
+ else if(!active){dot.className="dot warn";text.textContent="All accounts disabled"}
  else if(active.last_error){dot.className="dot bad";text.textContent="Active account is failing"}
  else{dot.className="dot ok";text.textContent="Ready"}
 }
 
 async function refresh(){
  try{
-  const data=await request();add.disabled=data.pending;testAllBtn.disabled=data.pending||!data.accounts.length;loginPanel.hidden=!data.pending;loginURL=data.login_url||"";loginID=data.login_id||"";linkInput.value=loginURL;el("open-login").href=loginURL||"#";if(!data.pending)callbackInput.value="";
+  const data=await request();const hasEnabled=data.accounts.some(a=>!a.disabled);add.disabled=data.pending;testAllBtn.disabled=data.pending||!hasEnabled;loginPanel.hidden=!data.pending;loginURL=data.login_url||"";loginID=data.login_id||"";linkInput.value=loginURL;el("open-login").href=loginURL||"#";if(!data.pending)callbackInput.value="";
   if(data.message!==lastMessage){lastMessage=data.message;message(data.message||"")}
   if(data.legacy)message("The server is using the legacy Codex account file.",true);
-  activeAccount=data.accounts.find(a=>a.active)||null;updateTestButtons();updateOverview(data.accounts);list.replaceChildren();
+  accountCount=data.accounts.length;activeAccount=data.accounts.find(a=>a.active&&!a.disabled)||null;updateTestButtons();updateOverview(data.accounts);list.replaceChildren();
   if(!data.accounts.length){
    const empty=node("div","empty");
    empty.append(node("strong",null,"No accounts yet"),node("p",null,"Sign in with any ChatGPT account. Free accounts work."));
    const cta=button("Connect account",()=>add.click(),"ink");cta.disabled=data.pending;empty.append(cta);list.append(empty);
   }
-  const sorted=[...data.accounts].sort((a,b)=>(b.active?1:0)-(a.active?1:0));
+  const rank=a=>a.active?0:a.disabled?2:1;
+  const sorted=[...data.accounts].sort((a,b)=>rank(a)-rank(b));
   for(const a of sorted){
-   const row=node("div","tr");
+   const row=node("div",a.disabled?"tr disabled":"tr");
    const main=node("div","cell-main"),name=node("div","acct-name");
    const label=node("b",null,a.label);label.title=a.label;name.append(label);
    if(a.active)name.append(node("span","tag","Active"));
    main.append(name);
    if(a.last_error)main.append(node("div","acct-err",a.last_error));
    const [stateText,stateCls]=accountState(a);
-   const state=node("div","state");state.append(node("span","dot "+stateCls),document.createTextNode(stateText));
+   const state=node("div","state");state.append(node("span",stateCls?"dot "+stateCls:"dot"),document.createTextNode(stateText));
    const latency=node("div","num",a.latency_ms>0?a.latency_ms+" ms":"–");
    const tested=node("div","muted",ago(a.last_tested_at));
    const actions=node("div","row-actions");
-   if(!a.active)actions.append(button("Make active",()=>mutate({action:"activate",id:a.id})));
+   if(!a.active&&!a.disabled)actions.append(button("Make active",()=>mutate({action:"activate",id:a.id})));
+   if(a.disabled)actions.append(button("Enable",()=>mutate({action:"enable",id:a.id},a.label+" enabled.")));
+   else actions.append(button("Disable",()=>mutate({action:"disable",id:a.id},a.label+" disabled.")));
    actions.append(button("Test",async e=>{
     const b=e.currentTarget;b.disabled=true;b.textContent="Testing…";
     try{
@@ -395,20 +431,26 @@ async function refresh(){
     }catch(e){message(e.message,true);b.disabled=false;b.textContent="Test"}
    }));
    actions.append(button("Rename",()=>{const label=prompt("Account name",a.label);if(label!==null)mutate({action:"rename",id:a.id,label})}));
-   actions.append(button("Remove",()=>{if(confirm("Remove "+a.label+"? Its saved credentials are deleted from this server. If it's active, the next account becomes active."))mutate({action:"remove",id:a.id})},"text-btn danger"));
+   actions.append(button("Remove",()=>{if(confirm("Remove "+a.label+"? Its saved credentials are deleted from this server. If it's active, the next enabled account becomes active."))mutate({action:"remove",id:a.id})},"text-btn danger"));
    row.append(main,state,latency,tested,actions);list.append(row);
   }
  }catch(e){message(e.message,true)}
 }
 testAllBtn.onclick=async()=>{
  if(busy)return;
- busy=true;testAllBtn.disabled=true;testAllBtn.textContent="Testing…";message("Testing all accounts…");
+ busy=true;testAllBtn.disabled=true;testAllBtn.textContent="Testing…";message("Testing all enabled accounts…");
  try{
   const res=await request({action:"test-all"});
-  if(res.summary){const {passed,failed,total}=res.summary;if(failed===0){message("All "+total+" accounts are working.")}else{message(passed+" of "+total+" working, "+failed+" failed.",true)}}
+  if(res.summary){
+   const {passed,failed,total,skipped}=res.summary;
+   const note=skipped?" ("+skipped+" disabled skipped)":"";
+   if(total===0){message("No enabled accounts to test.",true)}
+   else if(failed===0){message("All "+total+" accounts are working."+note)}
+   else{message(passed+" of "+total+" working, "+failed+" failed."+note,true)}
+  }
   await refresh();
- }catch(e){message(e.message,true)}
- finally{busy=false;testAllBtn.disabled=false;testAllBtn.textContent="Test all"}
+ }catch(e){message(e.message,true);testAllBtn.disabled=false}
+ finally{busy=false;testAllBtn.textContent="Test all"}
 };
 add.onclick=async()=>{add.disabled=true;try{await request({action:"login"});await refresh();loginPanel.scrollIntoView({behavior:"smooth",block:"center"})}catch(e){message(e.message,true);await refresh()}};
 el("copy-link").onclick=async()=>{try{await navigator.clipboard.writeText(loginURL);message("Link copied.")}catch(e){linkInput.focus();linkInput.select();message("Select the link and copy it manually.")}};
@@ -433,15 +475,53 @@ el("copy-snippet").onclick=e=>copyText(snippets[lang](),e.currentTarget);
 renderSnippet();
 
 /* Playground */
-const recordButton=el("record"),testButton=el("test"),playback=el("playback"),testStatus=el("test-status"),result=el("result"),recordLabel=el("record-label"),meter=el("meter");
+const dictateButton=el("dictate"),dictateLabel=el("dictate-label"),testButton=el("test"),playback=el("playback"),testStatus=el("test-status"),result=el("result"),meter=el("meter");
+const waveform=el("live-waveform"),waveformLabel=el("live-waveform-label"),liveText=el("live-text");
+const showTranscript=el("show-transcript"),sendAudio=el("send-audio");
 playback.addEventListener("error",()=>testMessage("Playback failed. Record again or reload the page.",true));
-let recorder=null,microphone=null,audioBlob=null,audioURL="",recording=false,preparing=false,uploading=false,recordTimer=null,recordStart=0,meterCtx=null,meterFrame=0;
+let recorder=null,microphone=null,audioBlob=null,audioURL="",recording=false,preparing=false,uploading=false,recordTimer=null,meterCtx=null,meterFrame=0;
+let live=null,clipTranscribed=false;
 function testMessage(text,error=false,ok=false){testStatus.textContent=text;testStatus.classList.toggle("error",error);testStatus.classList.toggle("ok",ok&&!error)}
-function setResult(text,placeholder=false){result.textContent=text;result.classList.toggle("placeholder",placeholder)}
+for(const setting of [showTranscript,sendAudio]){
+ const key="codex-transcribe."+setting.id;
+ try{
+  const value=localStorage.getItem(key);
+  if(Array.from(setting.options).some(option=>option.value===value))setting.value=value;
+ }catch{}
+ setting.addEventListener("change",()=>{
+  try{localStorage.setItem(key,setting.value)}catch{}
+ });
+}
+function updateSendHint(){
+ testMessage(sendAudio.value==="review"?"Review your recording, then press Transcribe to send it. Up to 60 seconds.":"Audio streams while you record. Up to 60 seconds.");
+}
+sendAudio.addEventListener("change",updateSendHint);
+updateSendHint();
+function appendDraft(text){
+ if(text)result.value+=(result.value&&!/\s$/.test(result.value)?" ":"")+text;
+ result.scrollTop=result.scrollHeight;
+ clipTranscribed=true;
+ liveText.textContent="";
+ showLiveText(false);
+}
+function showLiveText(visible){
+ liveText.hidden=!visible;
+ waveform.setAttribute("aria-expanded",String(visible));
+ waveformLabel.textContent=visible?"Hide live text":"Show live text";
+}
+waveform.onclick=()=>showLiveText(liveText.hidden);
 function updateTestButtons(){
- recordButton.disabled=preparing||uploading||(!activeAccount&&!recording);
- testButton.disabled=!audioBlob||recording||preparing||uploading||!activeAccount;
- el("test-account").textContent=activeAccount?"Uses "+activeAccount.label+".":"Connect an account first.";
+ const capturing=recording||!!live?.recording;
+ const busy=!!live||recording||preparing||uploading;
+ dictateButton.disabled=!capturing&&(busy||!activeAccount);
+ testButton.hidden=!audioBlob||clipTranscribed||!!live||recording||preparing;
+ testButton.disabled=testButton.hidden||uploading||!activeAccount;
+ waveform.hidden=!capturing;
+ waveform.disabled=!live?.recording||showTranscript.value==="stop";
+ waveformLabel.hidden=waveform.disabled;
+ showTranscript.disabled=busy;
+ sendAudio.disabled=busy;
+ el("test-account").textContent=activeAccount?"Uses "+activeAccount.label+".":accountCount?"Enable an account first.":"Connect an account first.";
 }
 function startMeter(stream){
  try{
@@ -452,53 +532,331 @@ function startMeter(stream){
 }
 function stopMeter(){cancelAnimationFrame(meterFrame);meter.style.width="0";if(meterCtx){meterCtx.close().catch(()=>{});meterCtx=null}}
 function releaseMicrophone(){stopMeter();if(microphone){microphone.getTracks().forEach(track=>track.stop());microphone=null}clearInterval(recordTimer);recordTimer=null}
-function stopRecording(){if(recorder&&recorder.state==="recording"){recorder.stop();releaseMicrophone();recording=false;preparing=true;recordButton.classList.remove("recording");recordLabel.textContent="Record";testMessage("Preparing audio…");updateTestButtons()}}
+function stopRecording(){
+ if(recorder?.state!=="recording")return;
+ recorder.stop();
+ prepareRecordedClip();
+}
+function resetDictateButton(){
+ dictateButton.classList.remove("recording");
+ dictateLabel.textContent="Dictate";
+}
+function prepareRecordedClip(){
+ releaseMicrophone();
+ recording=false;
+ preparing=true;
+ resetDictateButton();
+ testMessage("Preparing audio…");
+ updateTestButtons();
+}
 async function asWAV(blob){
  const context=new AudioContext();let decoded;
  try{decoded=await context.decodeAudioData(await blob.arrayBuffer())}finally{await context.close()}
+ return encodeWAV(decoded);
+}
+async function encodeWAV(decoded){
  const offline=new OfflineAudioContext(1,Math.ceil(decoded.duration*16000),16000),source=offline.createBufferSource();source.buffer=decoded;source.connect(offline.destination);source.start();
  const samples=(await offline.startRendering()).getChannelData(0),buffer=new ArrayBuffer(44+samples.length*2),view=new DataView(buffer);
  const text=(offset,s)=>{for(let i=0;i<s.length;i++)view.setUint8(offset+i,s.charCodeAt(i))};
  text(0,"RIFF");view.setUint32(4,36+samples.length*2,true);text(8,"WAVE");text(12,"fmt ");view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,16000,true);view.setUint32(28,32000,true);view.setUint16(32,2,true);view.setUint16(34,16,true);text(36,"data");view.setUint32(40,samples.length*2,true);
- for(let i=0;i<samples.length;i++){const s=Math.max(-1,Math.min(1,samples[i]));view.setInt16(44+i*2,s<0?s*32768:s*32767,true)}
+ writePCM16(view,samples,44);
  return new Blob([buffer],{type:"audio/wav"});
 }
+function writePCM16(view,samples,offset=0){
+ for(let i=0;i<samples.length;i++){
+  const value=Math.max(-1,Math.min(1,samples[i]));
+  view.setInt16(offset+i*2,value<0?value*32768:value*32767,true);
+ }
+}
+function setPlayback(blob){
+ audioBlob=blob;
+ clipTranscribed=false;
+ if(audioURL)URL.revokeObjectURL(audioURL);
+ audioURL=URL.createObjectURL(blob);
+ playback.src=audioURL;
+ playback.load();
+ playback.hidden=false;
+}
 const clock=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
-recordButton.onclick=async()=>{
- if(recording){stopRecording();return}
+function startCaptureTimer(stop){
+ const start=Date.now();
+ dictateButton.classList.add("recording");
+ dictateLabel.textContent="Stop 0:00";
+ recordTimer=setInterval(()=>{
+  const seconds=Math.floor((Date.now()-start)/1000);
+  dictateLabel.textContent="Stop "+clock(seconds);
+  if(seconds>=60)stop();
+ },250);
+}
+function recordingError(error){
+ if(error.name==="NotAllowedError")return "Microphone permission was denied. Allow it in your browser and try again.";
+ if(error.name==="NotFoundError")return "No microphone found.";
+ return error.message||"Couldn't start recording.";
+}
+async function startRecording(){
  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){testMessage("Recording isn't available here. Open the dashboard on localhost or HTTPS in a current browser.",true);return}
  preparing=true;updateTestButtons();testMessage("Waiting for microphone permission…");
  try{
   microphone=await navigator.mediaDevices.getUserMedia({audio:true});
   const chunks=[],preferred=["audio/webm;codecs=opus","audio/mp4"].find(type=>MediaRecorder.isTypeSupported(type));
-  recorder=preferred?new MediaRecorder(microphone,{mimeType:preferred}):new MediaRecorder(microphone);
+  const capture=preferred?new MediaRecorder(microphone,{mimeType:preferred}):new MediaRecorder(microphone);
+  recorder=capture;
   recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  recorder.onerror=()=>{releaseMicrophone();recording=false;preparing=false;recorder=null;recordButton.classList.remove("recording");recordLabel.textContent="Record";testMessage("Recording failed. Try again.",true);updateTestButtons()};
+  recorder.onerror=()=>{releaseMicrophone();recording=false;preparing=false;recorder=null;resetDictateButton();testMessage("Recording failed. Try again.",true);updateTestButtons()};
   recorder.onstop=async()=>{
-   releaseMicrophone();
+   if(recorder!==capture)return;
+   if(recording)prepareRecordedClip();
    try{
-    const blob=new Blob(chunks,{type:recorder.mimeType});if(!blob.size)throw Error("No audio was captured. Try again.");audioBlob=await asWAV(blob);
-    if(audioURL)URL.revokeObjectURL(audioURL);audioURL=URL.createObjectURL(audioBlob);playback.src=audioURL;playback.load();playback.hidden=false;
-    setResult("Press Transcribe to send the clip.",true);testMessage("Clip ready. Nothing is uploaded until you press Transcribe.");
-   }catch(e){audioBlob=null;testMessage(e.message||"Couldn't prepare the audio.",true)}finally{preparing=false;recording=false;updateTestButtons()}
+    const blob=new Blob(chunks,{type:capture.mimeType});if(!blob.size)throw Error("No audio was captured. Try again.");
+    setPlayback(await asWAV(blob));
+    testMessage("Clip ready. Nothing is uploaded until you press Transcribe.");
+   }catch(e){audioBlob=null;testMessage(e.message||"Couldn't prepare the audio.",true)}finally{recorder=null;preparing=false;updateTestButtons()}
   };
-  audioBlob=null;playback.hidden=true;recorder.start();recording=true;preparing=false;recordStart=Date.now();startMeter(microphone);
-  recordButton.classList.add("recording");recordLabel.textContent="Stop 0:00";testMessage("Recording…");updateTestButtons();
-  recordTimer=setInterval(()=>{const s=Math.floor((Date.now()-recordStart)/1000);recordLabel.textContent="Stop "+clock(s);if(s>=60)stopRecording()},250);
- }catch(e){releaseMicrophone();preparing=false;testMessage(e.name==="NotAllowedError"?"Microphone permission was denied. Allow it in your browser and try again.":e.name==="NotFoundError"?"No microphone found.":(e.message||"Couldn't start recording."),true);updateTestButtons()}
-};
+  recorder.start();audioBlob=null;liveText.textContent="";showLiveText(false);playback.pause();playback.hidden=true;recording=true;preparing=false;startMeter(microphone);
+  startCaptureTimer(stopRecording);
+  testMessage("Recording for review…");
+  updateTestButtons();
+ }catch(e){releaseMicrophone();preparing=false;testMessage(recordingError(e),true);updateTestButtons()}
+}
+async function transcribeAudio(blob,signal){
+ const form=new FormData();
+ form.append("file",blob,"dictate-test.wav");
+ form.append("model","whisper-1");
+ const start=performance.now(),controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),120000);
+ const abort=()=>controller.abort();
+ if(signal?.aborted)abort();
+ signal?.addEventListener("abort",abort,{once:true});
+ try{
+  const response=await fetch("/accounts/transcriptions",{method:"POST",headers:{"X-Dictate-Request":"1"},body:form,signal:controller.signal});
+  const body=await response.json().catch(error=>{
+   if(controller.signal.aborted)throw error;
+   return {};
+  });
+  const elapsed=((performance.now()-start)/1000).toFixed(1);
+  const status="HTTP "+response.status+" · "+elapsed+"s";
+  if(!response.ok){
+   const error=body.error||{};
+   const details=[status,error.upstream_status&&"upstream "+error.upstream_status,error.code].filter(Boolean).join(" · ");
+   throw Error((error.message||(response.status===401?"Dashboard locked. Reload to sign in.":"Transcription failed."))+" ("+details+")");
+  }
+  if(typeof body.text!=="string")throw Error("The server returned an invalid transcript.");
+  return {text:body.text.trim(),status};
+ }catch(e){
+  if(e.name==="AbortError"&&!signal?.aborted)throw Error("Timed out after 120 seconds. Try a shorter clip.");
+  throw e;
+ }finally{
+  clearTimeout(timeout);
+  signal?.removeEventListener("abort",abort);
+ }
+}
+async function transcribeClip(signal){
+ const {text,status}=await transcribeAudio(audioBlob,signal);
+ if(signal?.aborted)return;
+ appendDraft(text);
+ testMessage(text?status:"No speech detected. "+status,false,true);
+}
 testButton.onclick=async()=>{
  if(!audioBlob||!activeAccount)return;
- uploading=true;updateTestButtons();setResult("Transcribing…",true);testMessage("Sending with "+activeAccount.label+"…");
- const form=new FormData();form.append("file",audioBlob,"dictate-test.wav");form.append("model","whisper-1");
- const start=performance.now(),controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),120000);
- try{
-  const response=await fetch("/accounts/transcriptions",{method:"POST",headers:{"X-Dictate-Request":"1"},body:form,signal:controller.signal}),body=await response.json(),elapsed=((performance.now()-start)/1000).toFixed(1);
-  if(!response.ok){const error=body.error||{};setResult(error.message||"Transcription failed.",true);testMessage("HTTP "+response.status+(error.upstream_status?" · upstream "+error.upstream_status:"")+" · "+(error.code||"request_failed")+" · "+elapsed+"s",true);return}
-  setResult(body.text||"(No speech detected)",!body.text);testMessage("HTTP "+response.status+" · "+elapsed+"s",false,true);
- }catch(e){setResult("No transcript returned.",true);testMessage(e.name==="AbortError"?"Timed out after 120 seconds. Try a shorter clip.":"Couldn't reach the server. "+e.message,true)}finally{clearTimeout(timeout);uploading=false;updateTestButtons()}
+ uploading=true;updateTestButtons();testMessage("Sending with "+activeAccount.label+"…");
+ try{await transcribeClip()}catch(e){testMessage(e.message,true)}finally{uploading=false;updateTestButtons()}
 };
-window.addEventListener("pagehide",()=>{releaseMicrophone();if(audioURL)URL.revokeObjectURL(audioURL)});
+
+function liveWAV(chunks,sampleRate){
+ const length=chunks.reduce((total,chunk)=>total+chunk.length,0);
+ const audio=new AudioBuffer({numberOfChannels:1,length,sampleRate});
+ const samples=audio.getChannelData(0);
+ let offset=0;
+ for(const chunk of chunks){
+  samples.set(chunk,offset);
+  offset+=chunk.length;
+ }
+ return encodeWAV(audio);
+}
+function settleLiveStream(session,response){
+ if(session.streamEnded)return;
+ session.streamEnded=true;
+ clearTimeout(session.connectTimer);
+ clearTimeout(session.finishTimer);
+ session.socket?.close();
+ session.resolveStream(response);
+ if(!response&&session.recording){
+  testMessage("Live connection unavailable. Recording will transcribe as a clip when you stop.",true);
+ }
+}
+function sendLiveAudio(session){
+ if(!session.ready||session.streamEnded)return;
+ const socket=session.socket;
+ while(session.nextChunk<session.chunks.length){
+  if(socket.readyState!==WebSocket.OPEN||socket.bufferedAmount>(2<<20)){
+   settleLiveStream(session,null);
+   return;
+  }
+  const samples=session.chunks[session.nextChunk++];
+  const pcm=new DataView(new ArrayBuffer(samples.length*2));
+  writePCM16(pcm,samples);
+  socket.send(pcm.buffer);
+ }
+ if(session.flushed&&!session.stopSent&&socket.readyState===WebSocket.OPEN){
+  session.stopSent=true;
+  socket.send("stop");
+ }
+}
+function openLiveStream(session){
+ session.stream=new Promise(resolve=>{session.resolveStream=resolve});
+ try{
+  const url=new URL("/accounts/transcriptions/live",location.href);
+  url.protocol=location.protocol==="https:"?"wss:":"ws:";
+  url.searchParams.set("rate",session.context.sampleRate);
+  const socket=session.socket=new WebSocket(url);
+  session.connectTimer=setTimeout(()=>settleLiveStream(session,null),12000);
+  socket.onmessage=({data})=>{
+   if(live!==session||session.streamEnded)return;
+   const message=JSON.parse(data);
+   switch(message.type){
+    case "ready":
+     clearTimeout(session.connectTimer);
+     session.ready=true;
+     sendLiveAudio(session);
+     if(session.recording&&!session.streamEnded)testMessage("Streaming audio…");
+     break;
+    case "update":
+     liveText.textContent=message.text||"";
+     liveText.scrollTop=liveText.scrollHeight;
+     break;
+    case "done":
+     settleLiveStream(session,session.stopSent?message:null);
+     break;
+   }
+  };
+  socket.onerror=socket.onclose=()=>settleLiveStream(session,null);
+ }catch(e){
+  settleLiveStream(session,null);
+ }
+}
+function closeLiveAudio(session){
+ clearTimeout(session.flushTimer);
+ if(session.worklet)session.worklet.port.onmessage=null;
+ session.context.close().catch(()=>{});
+}
+async function finishLive(session){
+ if(session.flushed)return;
+ session.flushed=true;
+ endLiveCapture(session);
+ closeLiveAudio(session);
+ try{
+  if(!session.chunks.length)throw Error("No audio was captured. Try again.");
+  if(!session.streamEnded)session.finishTimer=setTimeout(()=>settleLiveStream(session,null),10000);
+  sendLiveAudio(session);
+  const [blob,response]=await Promise.all([liveWAV(session.chunks,session.context.sampleRate),session.stream]);
+  if(live!==session)return;
+  setPlayback(blob);
+  if(response){
+   const text=response.text||"";
+   appendDraft(text);
+   testMessage(text?"Live transcript complete.":"No speech detected.",false,true);
+  }else{
+   testMessage("Transcribing the saved clip…");
+   await transcribeClip(session.controller.signal);
+  }
+ }catch(e){
+  if(live===session){
+   if(liveText.textContent)showLiveText(true);
+   testMessage((liveText.textContent?"Partial transcript kept. ":"")+e.message,true);
+  }
+ }finally{
+  settleLiveStream(session,null);
+  if(live===session){
+   live=null;
+   updateTestButtons();
+  }
+ }
+}
+function endLiveCapture(session){
+ if(!session.recording)return;
+ session.recording=false;
+ releaseMicrophone();
+ resetDictateButton();
+ testMessage("Finishing transcript…");
+ updateTestButtons();
+}
+function stopLive(session){
+ endLiveCapture(session);
+ // Flush the final short segment. Finish with the received audio if capture has stopped responding.
+ session.flushTimer=setTimeout(()=>finishLive(session),1000);
+ session.worklet.port.postMessage("flush");
+}
+async function startLive(){
+ if(!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode){
+  testMessage("Live transcription needs a current browser on localhost or HTTPS.",true);
+  return;
+ }
+ let session;
+ try{
+  session={context:new AudioContext(),controller:new AbortController(),chunks:[],nextChunk:0,recording:false};
+  live=session;
+  updateTestButtons();
+  testMessage("Waiting for microphone permission…");
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  if(live!==session){stream.getTracks().forEach(track=>track.stop());return}
+  microphone=stream;
+  await session.context.audioWorklet.addModule("/accounts/live-audio.js");
+  if(live!==session)return;
+  const worklet=new AudioWorkletNode(session.context,"live-audio-capture",{channelCount:1,channelCountMode:"explicit"});
+  session.worklet=worklet;
+  worklet.port.onmessage=({data:{samples,final}})=>{
+   if(samples.length)session.chunks.push(samples);
+   if(final){finishLive(session);return}
+   sendLiveAudio(session);
+  };
+  session.context.createMediaStreamSource(stream).connect(worklet);
+  worklet.connect(session.context.destination); // The processor outputs silence.
+  await session.context.resume();
+  if(live!==session)return;
+  audioBlob=null;
+  playback.pause();
+  playback.hidden=true;
+  session.recording=true;
+  liveText.textContent="";
+  showLiveText(showTranscript.value==="always"||(showTranscript.value==="auto"&&!!result.value.trim()));
+  startMeter(stream);
+  startCaptureTimer(()=>stopLive(session));
+  testMessage("Connecting to live transcription…");
+  openLiveStream(session);
+  updateTestButtons();
+  stream.getAudioTracks()[0].onended=()=>{if(session.recording)stopLive(session)};
+  worklet.onprocessorerror=()=>{if(session.recording)stopLive(session)};
+ }catch(e){
+  if(session&&live!==session)return;
+  releaseMicrophone();
+  if(session){
+   closeLiveAudio(session);
+   if(session.stream)settleLiveStream(session,null);
+  }
+  live=null;
+  testMessage(recordingError(e),true);
+  updateTestButtons();
+ }
+}
+dictateButton.onclick=()=>{
+ if(live?.recording){stopLive(live);return}
+ if(recording){stopRecording();return}
+ if(sendAudio.value==="review")startRecording();
+ else startLive();
+};
+window.addEventListener("pagehide",event=>{
+ releaseMicrophone();
+ if(live){
+  live.recording=false;
+  live.controller.abort();
+  closeLiveAudio(live);
+  if(live.stream)settleLiveStream(live,null);
+  live=null;
+  resetDictateButton();
+  testMessage("Live transcription stopped.");
+  updateTestButtons();
+ }
+ if(audioURL&&!event.persisted)URL.revokeObjectURL(audioURL);
+});
 
 /* API keys */
 const keyStatus=(text,error=false)=>{el("key-status").textContent=text;el("key-status").classList.toggle("error",error)};

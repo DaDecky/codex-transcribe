@@ -14,6 +14,9 @@ import (
 //go:embed accounts.html
 var accountsHTML string
 
+//go:embed live-audio.js
+var liveAudioJS string
+
 func removeAccount(a accountStore, id string) error {
 	found := false
 	for i, v := range a.Accounts {
@@ -27,10 +30,7 @@ func removeAccount(a accountStore, id string) error {
 		return errors.New("account not found")
 	}
 	if a.Active == id {
-		a.Active = ""
-		if len(a.Accounts) > 0 {
-			a.Active = a.Accounts[0].ID
-		}
+		a.Active = firstEnabledAccountID(a.Accounts)
 	}
 	return saveAccounts(a)
 }
@@ -116,6 +116,10 @@ func registerDashboard(mux *http.ServeMux) {
 		w.Write([]byte(accountsHTML))
 	})))
 	mux.HandleFunc("/accounts/api", dashboardGuard(requireDashboardAuth(accountAPI)))
+	mux.HandleFunc("GET /accounts/live-audio.js", dashboardGuard(requireDashboardAuth(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Write([]byte(liveAudioJS))
+	})))
 }
 
 func accountAPI(w http.ResponseWriter, r *http.Request) {
@@ -158,8 +162,12 @@ func (p *proxy) accountAPI(w http.ResponseWriter, r *http.Request) {
 				Error     string `json:"error,omitempty"`
 			}
 			results := []testResult{}
-			passed, failed := 0, 0
+			passed, failed, skipped := 0, 0, 0
 			for _, acc := range a.Accounts {
+				if acc.Disabled {
+					skipped++
+					continue
+				}
 				accCopy := acc
 				valid, latency, errStr := p.testConnection(r.Context(), &accCopy)
 				if valid {
@@ -178,9 +186,10 @@ func (p *proxy) accountAPI(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 200, map[string]any{
 				"ok": true,
 				"summary": map[string]int{
-					"total":  len(a.Accounts),
-					"passed": passed,
-					"failed": failed,
+					"total":   passed + failed,
+					"passed":  passed,
+					"failed":  failed,
+					"skipped": skipped,
 				},
 				"results": results,
 			})
@@ -261,9 +270,48 @@ func (p *proxy) accountAPI(w http.ResponseWriter, r *http.Request) {
 				found := false
 				for i := range a.Accounts {
 					if a.Accounts[i].ID == input.ID {
+						if a.Accounts[i].Disabled {
+							err = errors.New("Enable the account before making it active")
+							found = true
+							break
+						}
 						a.Active = a.Accounts[i].ID
 						a.Accounts[i].LastError = ""
 						a.Accounts[i].LastErrorAt = 0
+						found = true
+						break
+					}
+				}
+				if !found {
+					err = errors.New("Account not found")
+				} else if err == nil {
+					err = saveAccounts(a)
+				}
+			case "enable":
+				found := false
+				for i := range a.Accounts {
+					if a.Accounts[i].ID == input.ID {
+						a.Accounts[i].Disabled = false
+						if !hasEnabledActive(a) {
+							a.Active = a.Accounts[i].ID
+						}
+						found = true
+						break
+					}
+				}
+				if !found {
+					err = errors.New("Account not found")
+				} else {
+					err = saveAccounts(a)
+				}
+			case "disable":
+				found := false
+				for i := range a.Accounts {
+					if a.Accounts[i].ID == input.ID {
+						a.Accounts[i].Disabled = true
+						if a.Active == a.Accounts[i].ID {
+							a.Active = firstEnabledAccountID(a.Accounts)
+						}
 						found = true
 						break
 					}
@@ -324,6 +372,7 @@ func (p *proxy) accountAPI(w http.ResponseWriter, r *http.Request) {
 		ID           string `json:"id"`
 		Label        string `json:"label"`
 		Active       bool   `json:"active"`
+		Disabled     bool   `json:"disabled"`
 		Status       string `json:"status"`
 		LastError    string `json:"last_error,omitempty"`
 		LastErrorAt  int64  `json:"last_error_at,omitempty"`
@@ -333,7 +382,9 @@ func (p *proxy) accountAPI(w http.ResponseWriter, r *http.Request) {
 	rows := []publicAccount{}
 	for _, v := range a.Accounts {
 		status := "Ready"
-		if v.LastError != "" {
+		if v.Disabled {
+			status = "Disabled"
+		} else if v.LastError != "" {
 			status = "Error"
 		} else if v.Session.RefreshToken == "" {
 			status = "Sign-in needed"
@@ -343,7 +394,8 @@ func (p *proxy) accountAPI(w http.ResponseWriter, r *http.Request) {
 		rows = append(rows, publicAccount{
 			ID:           v.ID,
 			Label:        v.Label,
-			Active:       v.ID == a.Active,
+			Active:       v.ID == a.Active && !v.Disabled,
+			Disabled:     v.Disabled,
 			Status:       status,
 			LastError:    v.LastError,
 			LastErrorAt:  v.LastErrorAt,

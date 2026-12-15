@@ -155,7 +155,8 @@ func runCLI(args []string, stdout, stderr io.Writer) error {
 		return fmt.Errorf("cannot initialize dashboard configuration: %w", err)
 	}
 	client := &http.Client{
-		Timeout: *timeout,
+		Timeout:   *timeout,
+		Transport: newUpstreamTransport(),
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
@@ -167,6 +168,7 @@ func runCLI(args []string, stdout, stderr io.Writer) error {
 		apiKey:      apiKey,
 		maxUpload:   *maxUpload << 20,
 		upstreamURL: "https://chatgpt.com/backend-api/transcribe",
+		streamURL:   "wss://chatgpt.com/backend-api/dictation/stream?client_type=web&dictation_surface=composer",
 		userAgent:   os.Getenv("CODEX_TRANSCRIBE_USER_AGENT"),
 		client:      client,
 	}

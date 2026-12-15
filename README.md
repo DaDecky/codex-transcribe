@@ -45,7 +45,7 @@ with open("recording.wav", "rb") as f:
 - **💰 Free transcription API:** Uses your ChatGPT account session instead of paid API credits. Free accounts are supported.
 - **⚡ Drop-in OpenAI Whisper API:** Fully compatible with `POST /v1/audio/transcriptions`. Any client built for OpenAI Whisper works out of the box.
 - **🖥️ Web Dashboard:** Connect ChatGPT accounts, check health and latency, issue API keys, and copy ready-made cURL / Python / Node snippets.
-- **🎙️ Built-in Playground:** Record from your mic and transcribe right in the browser.
+- **🎙️ Built-in Playground:** Use **Dictate** to stream audio and append the result to an editable draft. **Dictation settings** control when live text appears and let you review a recording before sending it. If streaming is interrupted, the dashboard transcribes the recorded clip when you stop.
 - **🔁 Multi-account Failover:** Standby accounts take over automatically when the active one fails.
 - **🐧 System-wide Voice Typing:** Pre-configured [Voxtype integration](docs/voxtype.md) for global Linux push-to-talk speech-to-text.
 - **🔒 Privacy & Security:** Local loopback by default, credentials in your OS's native secure store, password-protected dashboard, and no server-side audio retention.
