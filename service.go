@@ -73,7 +73,9 @@ func serviceCommand(args []string, stdout io.Writer) error {
 		flags := flag.NewFlagSet("service install", flag.ContinueOnError)
 		flags.SetOutput(io.Discard)
 		listen := flags.String("listen", "127.0.0.1:8378", "HTTP listen address (loopback only)")
-		compatMode := flags.Bool("compat-mode", false, "enable OpenAI compatibility mode on the installed service")
+		// Reinstalling upgrades the binary. Keep the saved choice unless explicitly overridden.
+		previous, _ := readServiceState(layout)
+		compatMode := flags.Bool("compat-mode", previous.CompatMode, "enable OpenAI compatibility mode on the installed service")
 		if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 {
 			return errors.New(serviceUsage)
 		}
@@ -193,6 +195,7 @@ func serviceStatus(layout serviceLayout, stdout io.Writer) error {
 	if err != nil {
 		return errors.New("service definition exists but its state file is missing; run `codex-transcribe service install` again")
 	}
+	fmt.Fprintf(stdout, "Compatibility mode: %t\n", state.CompatMode)
 	if !installed {
 		fmt.Fprintln(stdout, "Service definition missing; run `codex-transcribe service install` again.")
 	}

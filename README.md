@@ -172,6 +172,20 @@ curl http://127.0.0.1:8378/v1/audio/transcriptions \
 
 *Pass `-F "response_format=text"` for plain text output.* `GET /v1/models` returns available OpenAI model IDs for client setup and connection checks.
 
+### OpenAI-compatible dictation apps
+
+If your app sends extra transcription fields or requires a GPT-4o model ID, enable compatibility mode. Strict validation is the default. Both modes use the same API key for model discovery and transcription.
+
+- **Windows (PowerShell)** — run `.\codex-transcribe\codex-transcribe.exe service install -compat-mode` from the download directory.
+- **Linux or macOS** — run `./codex-transcribe service install -compat-mode`.
+- **Docker Compose** — add `CODEX_TRANSCRIBE_COMPAT_MODE: "true"` under the existing `environment` section of the `codex-transcribe` service, then run `docker compose up -d`.
+
+A service upgrade keeps the saved setting. Use `service install -compat-mode=false` to return to strict mode. Installed services use their saved setting even when the environment variable is set.
+
+The IDs `whisper-1`, `gpt-4o-transcribe` and `gpt-4o-mini-transcribe` all use the same backend. ChatGPT selects the recognition model. The server ignores `prompt`, `temperature`, `timestamp_granularities` and `timestamp_granularities[]` in compatibility mode and lists ignored fields in the `X-Codex-Transcribe-Ignored-Params` response header.
+
+Use `verbose_json` only if your app needs the transcript text. The server always returns `duration: 0` as a placeholder. The `language` field echoes your hint or returns an empty string for automatic detection or an omitted hint. The response contains no detected language, segments or word timestamps.
+
 ---
 
 ## 🎙️ Desktop Voice Typing with Voxtype

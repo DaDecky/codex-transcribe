@@ -19,7 +19,7 @@ step() { echo; echo "== $*"; }
 status_has() { local out; out=$("$exe" service status); echo "$out"; grep -q "$1" <<<"$out"; }
 
 step install
-"$exe" service install -listen "$listen"
+"$exe" service install -listen "$listen" -compat-mode
 up
 health | grep -q '"service":"codex-transcribe"'
 
@@ -41,6 +41,13 @@ up
 step "reinstall while running (upgrade path)"
 "$exe" service install -listen "$listen"
 up
+
+status_has "Compatibility mode: true"
+
+step "explicitly disable compatibility mode"
+"$exe" service install -listen "$listen" -compat-mode=false
+up
+status_has "Compatibility mode: false"
 
 step uninstall
 "$exe" service uninstall

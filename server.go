@@ -150,21 +150,6 @@ func isCompatIgnoredParam(name string) bool {
 	}
 }
 
-func (p *proxy) isSupportedModel(model string) bool {
-	if model == "" || model == "whisper-1" {
-		return true
-	}
-	if !p.compatMode {
-		return false
-	}
-	switch model {
-	case "gpt-4o-transcribe", "gpt-4o-mini-transcribe":
-		return true
-	default:
-		return false
-	}
-}
-
 func (p *proxy) transcribe(w http.ResponseWriter, r *http.Request) {
 	mediaType, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mediaType != "multipart/form-data" || params["boundary"] == "" {
@@ -224,12 +209,12 @@ func (p *proxy) transcribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	model := r.PostForm.Get("model")
-	if !p.isSupportedModel(model) {
+	if ids := p.supportedModelIDs(); model != "" && !slices.Contains(ids, model) {
+		message := "Only whisper-1 is accepted as a compatibility identifier; the ChatGPT backend selects the recognition model."
 		if p.compatMode {
-			writeError(w, http.StatusBadRequest, "unsupported_model", "invalid_request_error", "Supported compatibility identifiers are whisper-1, gpt-4o-transcribe, and gpt-4o-mini-transcribe; the ChatGPT backend selects the recognition model.", "model")
-		} else {
-			writeError(w, http.StatusBadRequest, "unsupported_model", "invalid_request_error", "Only whisper-1 is accepted as a compatibility identifier; the ChatGPT backend selects the recognition model.", "model")
+			message = "Supported compatibility identifiers: " + strings.Join(ids, ", ") + ". The ChatGPT backend selects the recognition model."
 		}
+		writeError(w, http.StatusBadRequest, "unsupported_model", "invalid_request_error", message, "model")
 		return
 	}
 	format := r.PostForm.Get("response_format")
