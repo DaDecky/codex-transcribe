@@ -12,9 +12,39 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 )
+
+func parseBoolEnv(name string) (value bool, set bool, err error) {
+	raw, ok := os.LookupEnv(name)
+	if !ok {
+		return false, false, nil
+	}
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "0", "false":
+		return false, true, nil
+	case "1", "true":
+		return true, true, nil
+	default:
+		return false, true, fmt.Errorf("%s must be 1/0 or true/false", name)
+	}
+}
+
+func resolveCompatMode(flagValue, flagExplicit bool) (bool, error) {
+	if flagExplicit {
+		return flagValue, nil
+	}
+	envValue, envSet, err := parseBoolEnv("CODEX_TRANSCRIBE_COMPAT_MODE")
+	if err != nil {
+		return false, err
+	}
+	if envSet {
+		return envValue, nil
+	}
+	return false, nil
+}
 
 var version = "dev"
 var legacyAuthMode bool
@@ -83,6 +113,7 @@ func runCLI(args []string, stdout, stderr io.Writer) error {
 	auth := flags.String("auth-file", "", "Codex ChatGPT auth.json path (default: CODEX_TRANSCRIBE_AUTH_FILE, CODEX_HOME/auth.json, or ~/.codex/auth.json; read per request)")
 	timeout := flags.Duration("timeout", 90*time.Second, "upstream transcription timeout")
 	maxUpload := flags.Int64("max-upload-mib", 25, "maximum entire multipart request size in MiB")
+	compatFlag := flags.Bool("compat-mode", false, "accept extra OpenAI client fields (prompt, temperature, gpt-4o-transcribe aliases, verbose_json)")
 	showVersion := flags.Bool("version", false, "print version and exit")
 	logFile := flags.String("log-file", "", "append logs to this file instead of stderr (used by the Windows background service)")
 	if err := flags.Parse(args); err != nil {
@@ -110,11 +141,19 @@ func runCLI(args []string, stdout, stderr io.Writer) error {
 		return errors.New("CODEX_DICTATE_CREDENTIAL_STORE must be keyring or file")
 	}
 	explicitAuth := false
+	explicitCompat := false
 	flags.Visit(func(f *flag.Flag) {
-		if f.Name == "auth-file" {
+		switch f.Name {
+		case "auth-file":
 			explicitAuth = true
+		case "compat-mode":
+			explicitCompat = true
 		}
 	})
+	compatMode, err := resolveCompatMode(*compatFlag, explicitCompat)
+	if err != nil {
+		return err
+	}
 	if !explicitAuth {
 		var err error
 		*auth, err = defaultAuthFile()
@@ -164,6 +203,7 @@ func runCLI(args []string, stdout, stderr io.Writer) error {
 	proxy := &proxy{
 		authFile:    *auth,
 		standalone:  !legacyAuthMode,
+		compatMode:  compatMode,
 		managedKeys: true,
 		apiKey:      apiKey,
 		maxUpload:   *maxUpload << 20,

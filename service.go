@@ -23,17 +23,18 @@ import (
 const serviceUsage = `usage: codex-transcribe service <command>
 
 Commands:
-  install [-listen 127.0.0.1:8378]   copy this binary, start it now and at every login
-  status                             show whether the service is installed and running
-  start | stop                       start or stop the installed service
-  uninstall                          stop and remove the service and its binary copy
-                                     (accounts, API keys and the dashboard password are kept)`
+  install [-listen 127.0.0.1:8378] [-compat-mode]  copy this binary, start it now and at every login
+  status                                           show whether the service is installed and running
+  start | stop                                     start or stop the installed service
+  uninstall                                        stop and remove the service and its binary copy
+                                                   (accounts, API keys and the dashboard password are kept)`
 
 // serviceState is written next to the installed binary so status and start
 // know how the service was configured.
 type serviceState struct {
-	Listen  string `json:"listen"`
-	Version string `json:"version"`
+	Listen     string `json:"listen"`
+	CompatMode bool   `json:"compat_mode,omitempty"`
+	Version    string `json:"version"`
 }
 
 // serviceLayout describes where a platform keeps the service's files.
@@ -72,10 +73,11 @@ func serviceCommand(args []string, stdout io.Writer) error {
 		flags := flag.NewFlagSet("service install", flag.ContinueOnError)
 		flags.SetOutput(io.Discard)
 		listen := flags.String("listen", "127.0.0.1:8378", "HTTP listen address (loopback only)")
+		compatMode := flags.Bool("compat-mode", false, "enable OpenAI compatibility mode on the installed service")
 		if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 {
 			return errors.New(serviceUsage)
 		}
-		return serviceInstall(layout, *listen, stdout)
+		return serviceInstall(layout, *listen, *compatMode, stdout)
 	case "uninstall", "status", "start", "stop":
 		if len(args) != 1 {
 			return errors.New(serviceUsage)
@@ -109,7 +111,7 @@ func serviceCommand(args []string, stdout io.Writer) error {
 	return serviceStatus(layout, stdout)
 }
 
-func serviceInstall(layout serviceLayout, listen string, stdout io.Writer) error {
+func serviceInstall(layout serviceLayout, listen string, compatMode bool, stdout io.Writer) error {
 	host, _, err := net.SplitHostPort(listen)
 	if ip := net.ParseIP(host); err != nil || ip == nil || !ip.IsLoopback() {
 		return errors.New("service install only supports loopback addresses such as 127.0.0.1:8378; use Docker for network deployments")
@@ -145,11 +147,11 @@ func serviceInstall(layout serviceLayout, listen string, stdout io.Writer) error
 			return err
 		}
 	}
-	state, _ := json.MarshalIndent(serviceState{Listen: listen, Version: version}, "", "  ")
+	state, _ := json.MarshalIndent(serviceState{Listen: listen, CompatMode: compatMode, Version: version}, "", "  ")
 	if err := writeFileAtomic(layout.statePath(), append(state, '\n')); err != nil {
 		return err
 	}
-	if err := platformServiceInstall(layout, listen); err != nil {
+	if err := platformServiceInstall(layout, listen, compatMode); err != nil {
 		return err
 	}
 	if err := waitHealthy(listen, 20*time.Second); err != nil {

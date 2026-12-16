@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/textproto"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -21,6 +22,7 @@ var activeProxy *proxy
 type proxy struct {
 	managedKeys bool
 	standalone  bool
+	compatMode  bool
 	authFile    string
 	apiKey      string
 	maxUpload   int64
@@ -70,6 +72,11 @@ func (p *proxy) handler() http.Handler {
 			Version string `json:"version"`
 		}{"ok", "codex-transcribe", version})
 	})
+	mux.HandleFunc("GET /v1/models", p.listModels)
+	mux.HandleFunc("/v1/models", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Allow", "GET, HEAD")
+		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "invalid_request_error", "Use GET to list models.", "")
+	})
 	mux.HandleFunc("POST /v1/audio/transcriptions", p.transcribe)
 	// Register the path separately so wrong methods also use the JSON error contract.
 	mux.HandleFunc("/v1/audio/transcriptions", func(w http.ResponseWriter, _ *http.Request) {
@@ -90,14 +97,72 @@ func (p *proxy) handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		// Consumer credentials apply only to the public transcription endpoint.
+		// Consumer credentials apply only to the public /v1 OpenAI API routes.
 		// Dashboard routes use their own password session and origin checks.
-		if r.URL.Path == "/v1/audio/transcriptions" && !p.authorizeConsumer(w, r) {
+		if (r.URL.Path == "/v1/audio/transcriptions" || r.URL.Path == "/v1/models") && !p.authorizeConsumer(w, r) {
 			return
 		}
 
 		mux.ServeHTTP(w, r)
 	})
+}
+
+type openAIModel struct {
+	ID      string `json:"id"`
+	Object  string `json:"object"`
+	Created int64  `json:"created"`
+	OwnedBy string `json:"owned_by"`
+}
+
+func (p *proxy) supportedModelIDs() []string {
+	if p.compatMode {
+		return []string{"whisper-1", "gpt-4o-transcribe", "gpt-4o-mini-transcribe"}
+	}
+	return []string{"whisper-1"}
+}
+
+func (p *proxy) listModels(w http.ResponseWriter, _ *http.Request) {
+	ids := p.supportedModelIDs()
+	data := make([]openAIModel, len(ids))
+	for i, id := range ids {
+		data[i] = openAIModel{
+			ID:      id,
+			Object:  "model",
+			Created: 0,
+			OwnedBy: "codex-transcribe",
+		}
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Object string        `json:"object"`
+		Data   []openAIModel `json:"data"`
+	}{
+		Object: "list",
+		Data:   data,
+	})
+}
+
+func isCompatIgnoredParam(name string) bool {
+	switch name {
+	case "prompt", "temperature", "timestamp_granularities", "timestamp_granularities[]":
+		return true
+	default:
+		return false
+	}
+}
+
+func (p *proxy) isSupportedModel(model string) bool {
+	if model == "" || model == "whisper-1" {
+		return true
+	}
+	if !p.compatMode {
+		return false
+	}
+	switch model {
+	case "gpt-4o-transcribe", "gpt-4o-mini-transcribe":
+		return true
+	default:
+		return false
+	}
 }
 
 func (p *proxy) transcribe(w http.ResponseWriter, r *http.Request) {
@@ -122,15 +187,24 @@ func (p *proxy) transcribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := r.MultipartForm
+	var ignoredParams []string
 	for name, values := range form.Value {
 		switch name {
 		case "model", "language", "response_format":
+			if len(values) != 1 {
+				writeError(w, http.StatusBadRequest, "duplicate_parameter", "invalid_request_error", "Supply each parameter exactly once.", name)
+				return
+			}
 		default:
+			if p.compatMode && isCompatIgnoredParam(name) {
+				if name != "timestamp_granularities" && name != "timestamp_granularities[]" && len(values) != 1 {
+					writeError(w, http.StatusBadRequest, "duplicate_parameter", "invalid_request_error", "Supply each parameter exactly once.", name)
+					return
+				}
+				ignoredParams = append(ignoredParams, name)
+				continue
+			}
 			writeError(w, http.StatusBadRequest, "unsupported_parameter", "invalid_request_error", "This transcription parameter is not supported.", name)
-			return
-		}
-		if len(values) != 1 {
-			writeError(w, http.StatusBadRequest, "duplicate_parameter", "invalid_request_error", "Supply each parameter exactly once.", name)
 			return
 		}
 	}
@@ -150,16 +224,31 @@ func (p *proxy) transcribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	model := r.PostForm.Get("model")
-	if model != "" && model != "whisper-1" {
-		writeError(w, http.StatusBadRequest, "unsupported_model", "invalid_request_error", "Only whisper-1 is accepted as a compatibility identifier; the ChatGPT backend selects the recognition model.", "model")
+	if !p.isSupportedModel(model) {
+		if p.compatMode {
+			writeError(w, http.StatusBadRequest, "unsupported_model", "invalid_request_error", "Supported compatibility identifiers are whisper-1, gpt-4o-transcribe, and gpt-4o-mini-transcribe; the ChatGPT backend selects the recognition model.", "model")
+		} else {
+			writeError(w, http.StatusBadRequest, "unsupported_model", "invalid_request_error", "Only whisper-1 is accepted as a compatibility identifier; the ChatGPT backend selects the recognition model.", "model")
+		}
 		return
 	}
 	format := r.PostForm.Get("response_format")
 	if format == "" {
 		format = "json"
 	}
-	if format != "json" && format != "text" {
-		writeError(w, http.StatusBadRequest, "unsupported_response_format", "invalid_request_error", "Supported response formats are json and text.", "response_format")
+	switch format {
+	case "json", "text":
+	case "verbose_json":
+		if !p.compatMode {
+			writeError(w, http.StatusBadRequest, "unsupported_response_format", "invalid_request_error", "Supported response formats are json and text.", "response_format")
+			return
+		}
+	default:
+		if p.compatMode {
+			writeError(w, http.StatusBadRequest, "unsupported_response_format", "invalid_request_error", "Supported response formats are json, verbose_json, and text.", "response_format")
+		} else {
+			writeError(w, http.StatusBadRequest, "unsupported_response_format", "invalid_request_error", "Supported response formats are json and text.", "response_format")
+		}
 		return
 	}
 	language := r.PostForm.Get("language")
@@ -188,9 +277,31 @@ func (p *proxy) transcribe(w http.ResponseWriter, r *http.Request) {
 		}{apiError{Message: failure.message, Type: failure.kind, Code: failure.code, UpstreamStatus: failure.upstreamStatus}})
 		return
 	}
+	if len(ignoredParams) > 0 {
+		slices.Sort(ignoredParams)
+		w.Header().Set("X-Codex-Transcribe-Ignored-Params", strings.Join(ignoredParams, ", "))
+	}
 	if format == "text" {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte(text))
+		return
+	}
+	if format == "verbose_json" {
+		verboseLang := strings.TrimSpace(language)
+		if strings.EqualFold(verboseLang, "auto") {
+			verboseLang = ""
+		}
+		writeJSON(w, http.StatusOK, struct {
+			Task     string  `json:"task"`
+			Language string  `json:"language"`
+			Duration float64 `json:"duration"`
+			Text     string  `json:"text"`
+		}{
+			Task:     "transcribe",
+			Language: verboseLang,
+			Duration: 0,
+			Text:     text,
+		})
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {

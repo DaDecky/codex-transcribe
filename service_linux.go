@@ -59,7 +59,12 @@ func systemdQuote(s string) string {
 	return `"` + s + `"`
 }
 
-func systemdUnit(l serviceLayout, listen string) string {
+func systemdUnit(l serviceLayout, listen string, compatMode bool) string {
+	compatFlag := "-compat-mode=false"
+	if compatMode {
+		compatFlag = "-compat-mode=true"
+	}
+	execStart := systemdQuote(l.Runner) + ` -listen ` + systemdQuote(listen) + ` ` + compatFlag
 	return serviceMarker + `
 [Unit]
 Description=Codex Transcribe (Whisper-compatible API on your ChatGPT account)
@@ -67,7 +72,7 @@ Documentation=https://github.com/DaDecky/codex-transcribe
 
 [Service]
 Type=simple
-ExecStart=` + systemdQuote(l.Runner) + ` -listen ` + systemdQuote(listen) + `
+ExecStart=` + execStart + `
 Restart=on-failure
 RestartSec=3
 
@@ -121,7 +126,7 @@ func platformServiceInstalled(serviceLayout) bool {
 	return err == nil
 }
 
-func platformServiceInstall(l serviceLayout, listen string) error {
+func platformServiceInstall(l serviceLayout, listen string, compatMode bool) error {
 	if _, err := exec.LookPath("systemctl"); err != nil {
 		return errors.New("systemctl not found; service install needs systemd. Run codex-transcribe directly or use Docker instead")
 	}
@@ -132,7 +137,7 @@ func platformServiceInstall(l serviceLayout, listen string) error {
 	if err := os.MkdirAll(filepath.Dir(unit), 0755); err != nil {
 		return err
 	}
-	if err := writeFileAtomic(unit, []byte(systemdUnit(l, listen))); err != nil {
+	if err := writeFileAtomic(unit, []byte(systemdUnit(l, listen, compatMode))); err != nil {
 		return err
 	}
 	if err := systemctl("daemon-reload"); err != nil {

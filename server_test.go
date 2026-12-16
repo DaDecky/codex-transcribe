@@ -332,3 +332,154 @@ func TestUpstreamTransportDisablesKeepAlivesAndSetsHTTP2HealthChecks(t *testing.
 		t.Fatalf("expected fresh TCP connections per request, got %v", addrs)
 	}
 }
+
+func TestModelsEndpointAndAuthentication(t *testing.T) {
+	p := testProxy(t, successfulUpstream)
+
+	resp := serve(p, httptest.NewRequest(http.MethodGet, "/v1/models", nil))
+	if resp.Code != http.StatusOK {
+		t.Fatalf("strict GET /v1/models status = %d, want 200; body: %s", resp.Code, resp.Body.String())
+	}
+	var payload struct {
+		Object string        `json:"object"`
+		Data   []openAIModel `json:"data"`
+	}
+	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Object != "list" || len(payload.Data) != 1 || payload.Data[0].ID != "whisper-1" {
+		t.Fatalf("unexpected strict models payload: %+v", payload)
+	}
+
+	p.compatMode = true
+	compatResp := serve(p, httptest.NewRequest(http.MethodGet, "/v1/models", nil))
+	if compatResp.Code != http.StatusOK {
+		t.Fatalf("compat GET /v1/models status = %d, want 200", compatResp.Code)
+	}
+	if err := json.Unmarshal(compatResp.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Data) != 3 || payload.Data[0].ID != "whisper-1" || payload.Data[1].ID != "gpt-4o-transcribe" || payload.Data[2].ID != "gpt-4o-mini-transcribe" {
+		t.Fatalf("unexpected compat models payload: %+v", payload)
+	}
+
+	wrongMethod := serve(p, httptest.NewRequest(http.MethodPost, "/v1/models", nil))
+	assertError(t, wrongMethod, http.StatusMethodNotAllowed, "method_not_allowed")
+	if allow := wrongMethod.Header().Get("Allow"); allow != "GET, HEAD" {
+		t.Fatalf("Allow = %q, want %q", allow, "GET, HEAD")
+	}
+
+	p.apiKey = "local-secret"
+	for _, auth := range []string{"", "Bearer wrong", "Basic local-secret"} {
+		req := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+		if auth != "" {
+			req.Header.Set("Authorization", auth)
+		}
+		assertError(t, serve(p, req), http.StatusUnauthorized, "invalid_api_key")
+	}
+	authedReq := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+	authedReq.Header.Set("Authorization", "Bearer local-secret")
+	if got := serve(p, authedReq); got.Code != http.StatusOK {
+		t.Fatalf("authorized GET /v1/models rejected: %d %s", got.Code, got.Body.String())
+	}
+}
+
+func TestCompatModeUploads(t *testing.T) {
+	p := testProxy(t, successfulUpstream)
+	p.compatMode = true
+
+	req := uploadRequest(t, []field{
+		{"model", "gpt-4o-transcribe"},
+		{"prompt", "Handy, Codex"},
+		{"temperature", "0"},
+		{"timestamp_granularities[]", "word"},
+		{"timestamp_granularities[]", "segment"},
+		{"response_format", "verbose_json"},
+		{"language", "en"},
+	}, []byte("audio"))
+	resp := serve(p, req)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("compat verbose_json failed: %d %s", resp.Code, resp.Body.String())
+	}
+	if got := resp.Header().Get("X-Codex-Transcribe-Ignored-Params"); got != "prompt, temperature, timestamp_granularities[]" {
+		t.Fatalf("ignored header = %q, want %q", got, "prompt, temperature, timestamp_granularities[]")
+	}
+	var verbose struct {
+		Task     string   `json:"task"`
+		Language *string  `json:"language"`
+		Duration *float64 `json:"duration"`
+		Text     string   `json:"text"`
+	}
+	if err := json.Unmarshal(resp.Body.Bytes(), &verbose); err != nil {
+		t.Fatal(err)
+	}
+	if verbose.Task != "transcribe" || verbose.Language == nil || *verbose.Language != "en" || verbose.Duration == nil || *verbose.Duration != 0 || verbose.Text != "Hello, dunia." {
+		t.Fatalf("unexpected verbose_json body: %s", resp.Body.String())
+	}
+
+	autoLangReq := uploadRequest(t, []field{{"response_format", "verbose_json"}, {"language", "auto"}}, []byte("audio"))
+	autoLangResp := serve(p, autoLangReq)
+	if autoLangResp.Code != http.StatusOK {
+		t.Fatalf("verbose_json auto language failed: %d %s", autoLangResp.Code, autoLangResp.Body.String())
+	}
+	if err := json.Unmarshal(autoLangResp.Body.Bytes(), &verbose); err != nil {
+		t.Fatal(err)
+	}
+	if verbose.Language == nil || *verbose.Language != "" {
+		t.Fatalf("auto language verbose_json = %s, want empty language string", autoLangResp.Body.String())
+	}
+
+	miniReq := uploadRequest(t, []field{{"model", "gpt-4o-mini-transcribe"}}, []byte("audio"))
+	miniResp := serve(p, miniReq)
+	if miniResp.Code != http.StatusOK {
+		t.Fatalf("gpt-4o-mini-transcribe rejected in compat mode: %d %s", miniResp.Code, miniResp.Body.String())
+	}
+	if got := miniResp.Header().Get("X-Codex-Transcribe-Ignored-Params"); got != "" {
+		t.Fatalf("unexpected ignored header when none passed: %q", got)
+	}
+
+	for _, test := range []struct {
+		name   string
+		fields []field
+		code   string
+	}{
+		{"unknown_param", []field{{"unknown_field", "1"}}, "unsupported_parameter"},
+		{"duplicate_prompt", []field{{"prompt", "a"}, {"prompt", "b"}}, "duplicate_parameter"},
+		{"unknown_model", []field{{"model", "gpt-5-transcribe"}}, "unsupported_model"},
+		{"unsupported_format_srt", []field{{"response_format", "srt"}}, "unsupported_response_format"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			assertError(t, serve(p, uploadRequest(t, test.fields, []byte("audio"))), http.StatusBadRequest, test.code)
+		})
+	}
+}
+
+func TestResolveCompatMode(t *testing.T) {
+	t.Setenv("CODEX_TRANSCRIBE_COMPAT_MODE", "")
+	got, err := resolveCompatMode(false, false)
+	if err != nil || got {
+		t.Fatalf("unset: got (%v, %v), want (false, nil)", got, err)
+	}
+
+	t.Setenv("CODEX_TRANSCRIBE_COMPAT_MODE", "true")
+	got, err = resolveCompatMode(false, false)
+	if err != nil || !got {
+		t.Fatalf("env true: got (%v, %v), want (true, nil)", got, err)
+	}
+
+	got, err = resolveCompatMode(false, true)
+	if err != nil || got {
+		t.Fatalf("explicit false override: got (%v, %v), want (false, nil)", got, err)
+	}
+
+	t.Setenv("CODEX_TRANSCRIBE_COMPAT_MODE", "0")
+	got, err = resolveCompatMode(true, true)
+	if err != nil || !got {
+		t.Fatalf("explicit true override: got (%v, %v), want (true, nil)", got, err)
+	}
+
+	t.Setenv("CODEX_TRANSCRIBE_COMPAT_MODE", "invalid")
+	if _, err := resolveCompatMode(false, false); err == nil {
+		t.Fatal("expected error for invalid CODEX_TRANSCRIBE_COMPAT_MODE")
+	}
+}

@@ -55,7 +55,11 @@ func xmlText(s string) string {
 	return b.String()
 }
 
-func launchAgentPlist(l serviceLayout, listen string) string {
+func launchAgentPlist(l serviceLayout, listen string, compatMode bool) string {
+	compatArg := "\n\t\t<string>-compat-mode=false</string>"
+	if compatMode {
+		compatArg = "\n\t\t<string>-compat-mode=true</string>"
+	}
 	return `<?xml version="1.0" encoding="UTF-8"?>
 ` + serviceMarker + `
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -67,7 +71,7 @@ func launchAgentPlist(l serviceLayout, listen string) string {
 	<array>
 		<string>` + xmlText(l.Runner) + `</string>
 		<string>-listen</string>
-		<string>` + xmlText(listen) + `</string>
+		<string>` + xmlText(listen) + `</string>` + compatArg + `
 	</array>
 	<key>RunAtLoad</key>
 	<true/>
@@ -132,7 +136,7 @@ func platformServiceInstalled(serviceLayout) bool {
 	return err == nil
 }
 
-func platformServiceInstall(l serviceLayout, listen string) error {
+func platformServiceInstall(l serviceLayout, listen string, compatMode bool) error {
 	plist, err := launchAgentPath()
 	if err != nil {
 		return err
@@ -140,7 +144,7 @@ func platformServiceInstall(l serviceLayout, listen string) error {
 	if err := os.MkdirAll(filepath.Dir(plist), 0755); err != nil {
 		return err
 	}
-	if err := writeFileAtomic(plist, []byte(launchAgentPlist(l, listen))); err != nil {
+	if err := writeFileAtomic(plist, []byte(launchAgentPlist(l, listen, compatMode))); err != nil {
 		return err
 	}
 	if launchAgentLoaded() {
